@@ -1,0 +1,2176 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8"/>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no"/>
+  <title>🎡 WheelMeal</title>
+  <link rel="manifest" href="manifest.json">
+  <meta name="theme-color" content="#3b82f6">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <meta name="apple-mobile-web-app-title" content="WheelMeal">
+  <link rel="apple-touch-icon" href="icons/icon-192.png">
+  <style>
+    * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+    body { margin: 0; background: #05080f; overflow-x: hidden; }
+    button, input, select, textarea { font-family: Georgia, serif; }
+    input[type=date] { color-scheme: dark; }
+    ::-webkit-scrollbar { width: 4px; }
+    ::-webkit-scrollbar-track { background: transparent; }
+    ::-webkit-scrollbar-thumb { background: #1e293b; border-radius: 2px; }
+  </style>
+</head>
+<body>
+<div id="root"></div>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/react/18.2.0/umd/react.production.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/react-dom/18.2.0/umd/react-dom.production.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/babel-standalone/7.23.2/babel.min.js"></script>
+<script type="text/babel">
+
+// ── Config ──
+// Paste your own Apps Script /exec URL here after deploying Code.gs
+const BACKEND = "";
+const STORAGE_KEY = "wheelmeal-v1";
+
+const CAT_LABELS = { fast_food: 'Fast Food', casual: 'Casual Dining', sit_down: 'Sit-Down' };
+
+// ── Wheel: vibrant color palette (no greys) ──
+const WHEEL_COLORS = [
+  '#ef4444','#f97316','#fbbf24','#22c55e',
+  '#14b8a6','#3b82f6','#8b5cf6','#ec4899',
+  '#06b6d4','#84cc16','#fb923c','#a855f7',
+  '#e11d48','#059669','#2563eb','#d97706',
+];
+
+const ALL_TAGS = ['Burgers','Chicken','Pizza','Mexican','Asian','Sandwiches',
+  'Breakfast','Wings','Steakhouse','Italian','Seafood','American','Healthy','Coffee','BBQ','Pasta','Desserts'];
+
+// ── Restaurant logo domains (used with Clearbit logo API) ──
+const RESTAURANT_LOGOS = {
+  mcdonalds:      'mcdonalds.com',
+  burger_king:    'bk.com',
+  wendys:         'wendys.com',
+  taco_bell:      'tacobell.com',
+  chick_fil_a:    'chick-fil-a.com',
+  subway:         'subway.com',
+  dominos:        'dominos.com',
+  pizza_hut:      'pizzahut.com',
+  kfc:            'kfc.com',
+  popeyes:        'popeyes.com',
+  chipotle:       'chipotle.com',
+  panda_express:  'pandaexpress.com',
+  five_guys:      'fiveguys.com',
+  shake_shack:    'shakeshack.com',
+  sonic:          'sonicdrivein.com',
+  arbys:          'arbys.com',
+  dairy_queen:    'dairyqueen.com',
+  wingstop:       'wingstop.com',
+  raising_canes:  'raisingcanes.com',
+  little_caesars: 'littlecaesars.com',
+  papa_johns:     'papajohns.com',
+  jersey_mikes:   'jerseymikes.com',
+  firehouse_subs: 'firehousesubs.com',
+  jimmy_johns:    'jimmyjohns.com',
+  panera:         'panerabread.com',
+  dunkin:         'dunkindonuts.com',
+  starbucks:      'starbucks.com',
+  checkers:       'checkers.com',
+  in_n_out:       'in-n-out.com',
+  jack_box:       'jackinthebox.com',
+  whataburger:    'whataburger.com',
+  culvers:        'culvers.com',
+  white_castle:   'whitecastle.com',
+  cook_out:       'cookout.com',
+  zaxbys:         'zaxbys.com',
+  bojangles:      'bojangles.com',
+  waffle_house:   'wafflehouse.com',
+  el_pollo_loco:  'elpolloloco.com',
+  del_taco:       'deltaco.com',
+  steak_n_shake:  'steaknshake.com',
+  wawa:           'wawa.com',
+  chilis:         'chilis.com',
+  applebees:      'applebees.com',
+  tgi_fridays:    'tgifridays.com',
+  bww:            'buffalowildwings.com',
+  red_robin:      'redrobin.com',
+  texas_roadhouse:'texasroadhouse.com',
+  outback:        'outback.com',
+  cracker_barrel: 'crackerbarrel.com',
+  qdoba:          'qdoba.com',
+  moes:           'moes.com',
+  dennys:         'dennys.com',
+  ihop:           'ihop.com',
+  first_watch:    'firstwatch.com',
+  noodles:        'noodles.com',
+  jasons_deli:    'jasonsdeli.com',
+  golden_corral:  'goldencorral.com',
+  hooters:        'hooters.com',
+  bob_evans:      'bobevans.com',
+  sizzler:        'sizzler.com',
+  olive_garden:   'olivegarden.com',
+  cheesecake:     'thecheesecakefactory.com',
+  longhorn:       'longhornsteakhouse.com',
+  red_lobster:    'redlobster.com',
+  pf_changs:      'pfchangs.com',
+  bonefish:       'bonefishgrill.com',
+  carrabbas:      'carrabbas.com',
+  maggianos:      'maggianos.com',
+  benihana:       'benihana.com',
+  logans:         'logansroadhouse.com',
+  ruby_tuesday:   'rubytuesday.com',
+  perkins:        'perkinsrestaurants.com',
+};
+
+const FOOD_TAGS = {
+  mcdonalds:'Burgers,Breakfast', burger_king:'Burgers', wendys:'Burgers',
+  taco_bell:'Mexican', chick_fil_a:'Chicken', subway:'Sandwiches',
+  dominos:'Pizza', pizza_hut:'Pizza', kfc:'Chicken', popeyes:'Chicken',
+  chipotle:'Mexican', panda_express:'Asian', five_guys:'Burgers',
+  shake_shack:'Burgers', sonic:'Burgers,Breakfast', arbys:'Sandwiches',
+  dairy_queen:'Burgers,Desserts', wingstop:'Wings', raising_canes:'Chicken',
+  little_caesars:'Pizza', papa_johns:'Pizza', jersey_mikes:'Sandwiches',
+  firehouse_subs:'Sandwiches', jimmy_johns:'Sandwiches', panera:'Sandwiches,Healthy',
+  dunkin:'Coffee,Breakfast', starbucks:'Coffee', checkers:'Burgers',
+  in_n_out:'Burgers', jack_box:'Burgers,Breakfast', whataburger:'Burgers,Breakfast',
+  culvers:'Burgers', white_castle:'Burgers', cook_out:'Burgers,BBQ',
+  zaxbys:'Wings,Chicken', bojangles:'Chicken,Breakfast', waffle_house:'American,Breakfast',
+  el_pollo_loco:'Mexican,Chicken', del_taco:'Mexican', steak_n_shake:'Burgers,American',
+  wawa:'Sandwiches,Breakfast', chilis:'American,Burgers', applebees:'American',
+  tgi_fridays:'American', bww:'Wings', red_robin:'Burgers',
+  texas_roadhouse:'Steakhouse,BBQ', outback:'Steakhouse', cracker_barrel:'American,Breakfast',
+  qdoba:'Mexican', moes:'Mexican', dennys:'American,Breakfast', ihop:'Breakfast',
+  first_watch:'Breakfast,Healthy', noodles:'Pasta', jasons_deli:'Sandwiches,Healthy',
+  golden_corral:'American', hooters:'Wings', bob_evans:'American,Breakfast',
+  sizzler:'Steakhouse', olive_garden:'Italian', cheesecake:'American',
+  longhorn:'Steakhouse', red_lobster:'Seafood', pf_changs:'Asian',
+  bonefish:'Seafood', carrabbas:'Italian', maggianos:'Italian',
+  benihana:'Asian', logans:'Steakhouse', ruby_tuesday:'American,Burgers', perkins:'Breakfast,American',
+};
+
+// ── Restaurant Database ──
+const RESTAURANT_DB = [
+  { id:'mcdonalds',      name:"McDonald's",         category:'fast_food', national:true },
+  { id:'burger_king',    name:"Burger King",         category:'fast_food', national:true },
+  { id:'wendys',         name:"Wendy's",             category:'fast_food', national:true },
+  { id:'taco_bell',      name:"Taco Bell",           category:'fast_food', national:true },
+  { id:'chick_fil_a',    name:"Chick-fil-A",         category:'fast_food', national:true },
+  { id:'subway',         name:"Subway",              category:'fast_food', national:true },
+  { id:'dominos',        name:"Domino's",            category:'fast_food', national:true },
+  { id:'pizza_hut',      name:"Pizza Hut",           category:'fast_food', national:true },
+  { id:'kfc',            name:"KFC",                 category:'fast_food', national:true },
+  { id:'popeyes',        name:"Popeyes",             category:'fast_food', national:true },
+  { id:'chipotle',       name:"Chipotle",            category:'fast_food', national:true },
+  { id:'panda_express',  name:"Panda Express",       category:'fast_food', national:true },
+  { id:'five_guys',      name:"Five Guys",           category:'fast_food', national:true },
+  { id:'shake_shack',    name:"Shake Shack",         category:'fast_food', national:true },
+  { id:'sonic',          name:"Sonic Drive-In",      category:'fast_food', national:true },
+  { id:'arbys',          name:"Arby's",              category:'fast_food', national:true },
+  { id:'dairy_queen',    name:"Dairy Queen",         category:'fast_food', national:true },
+  { id:'wingstop',       name:"Wingstop",            category:'fast_food', national:true },
+  { id:'raising_canes',  name:"Raising Cane's",      category:'fast_food', national:true },
+  { id:'little_caesars', name:"Little Caesars",      category:'fast_food', national:true },
+  { id:'papa_johns',     name:"Papa John's",         category:'fast_food', national:true },
+  { id:'jersey_mikes',   name:"Jersey Mike's",       category:'fast_food', national:true },
+  { id:'firehouse_subs', name:"Firehouse Subs",      category:'fast_food', national:true },
+  { id:'jimmy_johns',    name:"Jimmy John's",        category:'fast_food', national:true },
+  { id:'panera',         name:"Panera Bread",        category:'fast_food', national:true },
+  { id:'dunkin',         name:"Dunkin'",             category:'fast_food', national:true },
+  { id:'starbucks',      name:"Starbucks",           category:'fast_food', national:true },
+  { id:'checkers',       name:"Checkers / Rally's",  category:'fast_food', national:true },
+  { id:'in_n_out',       name:"In-N-Out Burger",     category:'fast_food', national:false, states:['CA','AZ','NV','TX','UT','CO','OR'] },
+  { id:'jack_box',       name:"Jack in the Box",     category:'fast_food', national:false, states:['CA','TX','AZ','NV','OR','WA','NM','CO','ID','HI','OK','LA','MS','AL','GA','FL','MO','AR'] },
+  { id:'whataburger',    name:"Whataburger",         category:'fast_food', national:false, states:['TX','AL','AZ','AR','FL','GA','LA','MS','NM','OK','SC','TN','KS','MO'] },
+  { id:'culvers',        name:"Culver's",            category:'fast_food', national:false, states:['WI','MN','IL','IN','IA','MO','MI','OH','KS','NE','SD','ND','CO','TX','TN','KY','VA','PA'] },
+  { id:'white_castle',   name:"White Castle",        category:'fast_food', national:false, states:['IL','IN','KY','MI','MN','MO','NJ','NY','OH','TN','WI'] },
+  { id:'cook_out',       name:"Cook Out",            category:'fast_food', national:false, states:['NC','SC','VA','GA','TN','AL','MS','MD','WV','KY','OH','IN','FL'] },
+  { id:'zaxbys',         name:"Zaxby's",             category:'fast_food', national:false, states:['GA','AL','FL','NC','SC','TN','VA','MS','AR','LA','TX','IN','KY','OH','MD'] },
+  { id:'bojangles',      name:"Bojangles",           category:'fast_food', national:false, states:['NC','SC','VA','GA','TN','FL','AL','MD','DC','PA','OH','KY','WV'] },
+  { id:'waffle_house',   name:"Waffle House",        category:'fast_food', national:false, states:['GA','AL','FL','NC','SC','TN','VA','TX','LA','MS','AR','KY','OH','IN','MO','KS','OK','AZ','CO','WI','PA','MD','DC','WV','DE'] },
+  { id:'el_pollo_loco',  name:"El Pollo Loco",       category:'fast_food', national:false, states:['CA','AZ','NV','TX','UT','CO'] },
+  { id:'del_taco',       name:"Del Taco",            category:'fast_food', national:false, states:['CA','AZ','NV','TX','CO','UT','OR','WA','NM','ID','MO','GA'] },
+  { id:'steak_n_shake',  name:"Steak 'n Shake",      category:'fast_food', national:false, states:['IL','IN','KY','TN','OH','MI','MO','GA','FL','TX','NC','SC','VA','AL','IA','KS','WI','MN','NE','OK','AR'] },
+  { id:'wawa',           name:"Wawa",                category:'fast_food', national:false, states:['PA','NJ','DE','MD','VA','FL','DC'] },
+  { id:'chilis',         name:"Chili's",             category:'casual', national:true },
+  { id:'applebees',      name:"Applebee's",          category:'casual', national:true },
+  { id:'tgi_fridays',    name:"TGI Fridays",         category:'casual', national:true },
+  { id:'bww',            name:"Buffalo Wild Wings",  category:'casual', national:true },
+  { id:'red_robin',      name:"Red Robin",           category:'casual', national:true },
+  { id:'texas_roadhouse',name:"Texas Roadhouse",     category:'casual', national:true },
+  { id:'outback',        name:"Outback Steakhouse",  category:'casual', national:true },
+  { id:'cracker_barrel', name:"Cracker Barrel",      category:'casual', national:true },
+  { id:'qdoba',          name:"Qdoba",               category:'casual', national:true },
+  { id:'moes',           name:"Moe's SW Grill",      category:'casual', national:true },
+  { id:'dennys',         name:"Denny's",             category:'casual', national:true },
+  { id:'ihop',           name:"IHOP",                category:'casual', national:true },
+  { id:'first_watch',    name:"First Watch",         category:'casual', national:true },
+  { id:'noodles',        name:"Noodles & Company",   category:'casual', national:true },
+  { id:'jasons_deli',    name:"Jason's Deli",        category:'casual', national:true },
+  { id:'golden_corral',  name:"Golden Corral",       category:'casual', national:true },
+  { id:'hooters',        name:"Hooters",             category:'casual', national:true },
+  { id:'bob_evans',      name:"Bob Evans",           category:'casual', national:false, states:['OH','MI','IN','IL','PA','WV','KY','TN','NC','SC','FL','GA','VA','MD','NJ','NY'] },
+  { id:'sizzler',        name:"Sizzler",             category:'casual', national:false, states:['CA','AZ','CO','HI','NV','OR','UT','WA'] },
+  { id:'olive_garden',   name:"Olive Garden",        category:'sit_down', national:true },
+  { id:'cheesecake',     name:"The Cheesecake Factory", category:'sit_down', national:true },
+  { id:'longhorn',       name:"LongHorn Steakhouse", category:'sit_down', national:true },
+  { id:'red_lobster',    name:"Red Lobster",         category:'sit_down', national:true },
+  { id:'pf_changs',      name:"P.F. Chang's",        category:'sit_down', national:true },
+  { id:'bonefish',       name:"Bonefish Grill",      category:'sit_down', national:true },
+  { id:'carrabbas',      name:"Carrabba's",          category:'sit_down', national:true },
+  { id:'maggianos',      name:"Maggiano's",          category:'sit_down', national:true },
+  { id:'benihana',       name:"Benihana",            category:'sit_down', national:true },
+  { id:'logans',         name:"Logan's Roadhouse",   category:'sit_down', national:true },
+  { id:'ruby_tuesday',   name:"Ruby Tuesday",        category:'sit_down', national:true },
+  { id:'perkins',        name:"Perkins Restaurant",  category:'sit_down', national:false, states:['MN','WI','IL','IN','OH','MI','IA','MO','KS','NE','SD','ND','PA','NY','FL','NH','ME','VT','MA'] },
+];
+
+// ── Core utilities ──
+function getBackendUrl() {
+  const stored = loadLocal().backendUrl;
+  // Use stored URL if set, else fall back to the hardcoded constant
+  return (stored && stored.includes('script.google.com')) ? stored : BACKEND;
+}
+
+function api(params) {
+  const url = getBackendUrl();
+  if (!url || !url.includes('script.google.com')) return Promise.resolve(null);
+  return new Promise((resolve) => {
+    const cb = 'cb_' + Math.random().toString(36).slice(2);
+    const qs = Object.entries({...params, callback:cb})
+      .map(([k,v]) => `${encodeURIComponent(k)}=${encodeURIComponent(v)}`).join('&');
+    const s = document.createElement('script');
+    const t = setTimeout(() => { delete window[cb]; s.remove(); resolve(null); }, 12000);
+    window[cb] = (d) => { clearTimeout(t); delete window[cb]; s.remove(); resolve(d); };
+    s.onerror = () => { clearTimeout(t); delete window[cb]; s.remove(); resolve(null); };
+    s.src = `${url}?${qs}`; document.head.appendChild(s);
+  });
+}
+function loadLocal() { try { return JSON.parse(localStorage.getItem(STORAGE_KEY))||{}; } catch(e) { return {}; } }
+function saveLocal(d) { try { localStorage.setItem(STORAGE_KEY, JSON.stringify(d)); } catch(e) {} }
+function todayStr() { const n=new Date(); return `${n.getFullYear()}-${String(n.getMonth()+1).padStart(2,'0')}-${String(n.getDate()).padStart(2,'0')}`; }
+// Normalise dates coming back from Sheets — they may arrive as full ISO strings
+// e.g. "2024-01-15T05:00:00.000Z" instead of "2024-01-15"
+function normalizeDate(d) { if(!d) return d; return String(d).slice(0,10); }
+function daysBetween(d1,d2) { return Math.round((new Date(normalizeDate(d2)+'T12:00:00')-new Date(normalizeDate(d1)+'T12:00:00'))/86400000); }
+function getLastVisit(rid, visits) {
+  const rv = visits.filter(v=>String(v.restaurant_id)===String(rid)).sort((a,b)=>b.date>a.date?1:-1);
+  return rv.length>0?rv[0]:null;
+}
+function getRestaurantRating(rid, visits) {
+  const rv = visits
+    .filter(v=>String(v.restaurant_id)===String(rid) && v.rating && parseInt(v.rating)>0)
+    .sort((a,b)=>b.date>a.date?1:-1);
+  return rv.length>0 ? parseInt(rv[0].rating) : 0;
+}
+function zipToState(zip) {
+  if (!zip||zip.length<3) return null;
+  const p = parseInt(zip.substring(0,3));
+  const r = [[10,27,'MA'],[28,29,'RI'],[30,38,'NH'],[39,49,'ME'],[50,59,'VT'],[60,69,'CT'],
+    [70,89,'NJ'],[100,149,'NY'],[150,196,'PA'],[197,199,'DE'],[200,205,'DC'],[206,219,'MD'],
+    [220,246,'VA'],[247,268,'WV'],[270,289,'NC'],[290,299,'SC'],[300,319,'GA'],[320,349,'FL'],
+    [350,369,'AL'],[370,385,'TN'],[386,399,'MS'],[400,427,'KY'],[430,458,'OH'],[460,479,'IN'],
+    [480,499,'MI'],[500,528,'IA'],[530,549,'WI'],[550,567,'MN'],[570,577,'SD'],[580,588,'ND'],
+    [590,599,'MT'],[600,629,'IL'],[630,658,'MO'],[660,679,'KS'],[680,693,'NE'],[700,715,'LA'],
+    [716,729,'AR'],[730,749,'OK'],[750,799,'TX'],[800,816,'CO'],[820,831,'WY'],[832,838,'ID'],
+    [840,847,'UT'],[850,865,'AZ'],[870,884,'NM'],[889,898,'NV'],[900,961,'CA'],[967,968,'HI'],
+    [970,979,'OR'],[980,994,'WA'],[995,999,'AK']];
+  for (const [mn,mx,st] of r) if (p>=mn&&p<=mx) return st;
+  return null;
+}
+function getAvailableForState(sc) { return RESTAURANT_DB.filter(r=>r.national||(r.states&&r.states.includes(sc))); }
+function parseTags(t) { return t?(typeof t==='string'?t.split(',').filter(Boolean):[]):[] ; }
+function getGroupIds(g) { return Array.isArray(g.restaurant_ids)?g.restaurant_ids:String(g.restaurant_ids||'').split(',').filter(Boolean); }
+
+// Group-aware allowance check
+function getAllowanceInfo(restaurant, visits, groups) {
+  const today = todayStr();
+  const last = getLastVisit(restaurant.id, visits);
+  const freq = parseInt(restaurant.frequency_days||30);
+  const daysSince = last ? daysBetween(last.date, today) : null;
+  if (daysSince!==null && daysSince<freq) {
+    return { allowed:false, reason:'individual', daysUntil:freq-daysSince, daysSince };
+  }
+  for (const g of groups) {
+    const ids = getGroupIds(g);
+    if (!ids.includes(restaurant.id)) continue;
+    const gLast = ids.map(id=>getLastVisit(id,visits)).filter(Boolean).sort((a,b)=>b.date>a.date?1:-1)[0];
+    if (gLast) {
+      const gDaysSince = daysBetween(gLast.date, today);
+      const gFreq = parseInt(g.frequency_days||30);
+      if (gDaysSince<gFreq) return { allowed:false, reason:'group', groupName:g.name, daysUntil:gFreq-gDaysSince, daysSince };
+    }
+  }
+  return { allowed:true, daysSince };
+}
+
+// ── Google Maps / Places integration ──
+let _mapsLoaded=false, _mapsLoading=false, _mapsCbs=[];
+function loadMapsAPI(key) {
+  return new Promise((resolve,reject)=>{
+    if(_mapsLoaded){resolve();return;}
+    if(_mapsLoading){_mapsCbs.push({resolve,reject});return;}
+    _mapsLoading=true; _mapsCbs.push({resolve,reject});
+
+    // gm_authFailure fires immediately when the key is invalid or APIs aren't enabled
+    window.gm_authFailure=()=>{
+      clearTimeout(tout); _mapsLoading=false; window.gm_authFailure=null;
+      const msg='API key error — in Google Cloud Console, enable both "Maps JavaScript API" and "Places API" under APIs & Services → Library. Also check that this key\'s restrictions allow your GitHub Pages domain.';
+      _mapsCbs.forEach(c=>c.reject(new Error(msg))); _mapsCbs=[];
+    };
+
+    // Timeout — fires if Maps API loads but never calls back
+    const tout = setTimeout(()=>{
+      _mapsLoading=false; window.gm_authFailure=null;
+      _mapsCbs.forEach(c=>c.reject(new Error('Maps API timed out. Enable "Maps JavaScript API" + "Places API" in Google Cloud Console → Library.')));
+      _mapsCbs=[];
+    }, 10000);
+
+    window.__mapsReady=()=>{
+      clearTimeout(tout); window.gm_authFailure=null;
+      _mapsLoaded=true; _mapsCbs.forEach(c=>c.resolve()); _mapsCbs=[];
+    };
+    const s=document.createElement('script');
+    s.src=`https://maps.googleapis.com/maps/api/js?key=${key}&libraries=places&callback=__mapsReady`;
+    s.onerror=()=>{
+      clearTimeout(tout); _mapsLoading=false; window.gm_authFailure=null;
+      _mapsCbs.forEach(c=>c.reject(new Error('Failed to load Maps script. Verify your API key is correct.'))); _mapsCbs=[];
+    };
+    document.head.appendChild(s);
+  });
+}
+let _loc=null;
+function geocodeZip(zip) {
+  return new Promise((resolve,reject)=>{
+    if(_loc){resolve(_loc);return;}
+    new google.maps.Geocoder().geocode({address:zip+', USA'},(res,st)=>{
+      if(st==='OK'){_loc=res[0].geometry.location;resolve(_loc);}
+      else reject(new Error('Geocode: '+st));
+    });
+  });
+}
+function searchPlaces(query, location) {
+  return new Promise((resolve)=>{
+    const div=document.createElement('div'); document.body.appendChild(div);
+    new google.maps.places.PlacesService(div).textSearch(
+      {query, location, type:['restaurant']},
+      (res,st)=>{ div.remove(); resolve(st===google.maps.places.PlacesServiceStatus.OK?res:[]); }
+    );
+  });
+}
+
+// ── Places API (New) — direct REST, no SDK needed ──
+// Requires "Places API (New)" enabled in Google Cloud Console on the key.
+async function fetchPlacesSearch(query, zip, key) {
+  const r = await fetch('https://places.googleapis.com/v1/places:searchText', {
+    method: 'POST',
+    headers: {
+      'Content-Type': 'application/json',
+      'X-Goog-Api-Key': key,
+      'X-Goog-FieldMask': 'places.id,places.displayName,places.formattedAddress,places.types,places.rating,places.userRatingCount,places.priceLevel,places.photos',
+    },
+    body: JSON.stringify({
+      textQuery: `${query} near ${zip}`,
+      maxResultCount: 10,
+    }),
+  });
+  if (!r.ok) {
+    const errBody = await r.json().catch(()=>({}));
+    const msg = errBody?.error?.message || `HTTP ${r.status}`;
+    throw new Error(msg);
+  }
+  const d = await r.json();
+  return d.places || [];
+}
+
+// Infer a rough category from Places API type list
+function inferPlaceCat(types) {
+  const t = types || [];
+  const FAST = ['fast_food_restaurant','sandwich_shop','pizza_restaurant','burger_restaurant',
+    'chicken_restaurant','breakfast_restaurant','bakery','coffee_shop','diner','meal_takeaway',
+    'meal_delivery','chinese_restaurant','mexican_restaurant','thai_restaurant','vietnamese_restaurant'];
+  const SITDOWN = ['steak_house','fine_dining_restaurant','japanese_restaurant','sushi_restaurant',
+    'french_restaurant','seafood_restaurant','italian_restaurant','spanish_restaurant'];
+  if (t.some(x=>FAST.includes(x))) return 'fast_food';
+  if (t.some(x=>SITDOWN.includes(x))) return 'sit_down';
+  return 'casual';
+}
+
+// ── Design tokens ──
+const C = {
+  bg:'#05080f', card:'#0f172a', bar:'#0a0f1a',
+  border:'#1e293b', bBlue:'#1e3a5f', bGreen:'#166534',
+  text:'#f1f5f9', mid:'#94a3b8', muted:'#475569',
+  blue:'#3b82f6', cyan:'#22d3ee', green:'#22c55e',
+  orange:'#f97316', red:'#ef4444',
+};
+const pill=(a,sm)=>({padding:sm?'4px 10px':'6px 14px', borderRadius:20, whiteSpace:'nowrap',
+  border:`1px solid ${a?C.blue:C.border}`, background:a?C.bBlue:'transparent',
+  color:a?'#93c5fd':C.muted, cursor:'pointer', fontSize:sm?11:12, fontFamily:'Georgia,serif'});
+const inp={width:'100%',background:C.bar,border:`1px solid ${C.bBlue}`,borderRadius:8,
+  padding:'10px 14px',color:C.text,fontSize:14,outline:'none'};
+const btn=(bg,col,sm)=>({padding:sm?'6px 12px':'10px 18px',borderRadius:8,border:'none',
+  cursor:'pointer',fontSize:sm?12:14,fontFamily:'Georgia,serif',fontWeight:700,background:bg,color:col});
+const card=(ex={})=>({background:C.card,border:`1px solid ${C.border}`,borderRadius:12,padding:14,marginBottom:8,...ex});
+
+// ══════════════════════════════════════════════
+// TAG CHIPS — reusable
+// ══════════════════════════════════════════════
+function TagChips({ tags, editable, onChange }) {
+  const [showPicker, setShowPicker] = React.useState(false);
+  const list = parseTags(tags);
+  return (
+    <div style={{display:'flex',flexWrap:'wrap',gap:4,alignItems:'center'}}>
+      {list.map(t=>(
+        <span key={t} style={{background:'#1e293b',border:'1px solid #334155',borderRadius:12,
+          padding:'2px 8px',fontSize:11,color:'#94a3b8',display:'flex',alignItems:'center',gap:3}}>
+          {t}
+          {editable&&<button onClick={()=>onChange(list.filter(x=>x!==t).join(','))}
+            style={{background:'none',border:'none',color:'#64748b',cursor:'pointer',padding:0,fontSize:12,lineHeight:1}}>×</button>}
+        </span>
+      ))}
+      {editable&&(
+        <div style={{position:'relative'}}>
+          <button onClick={()=>setShowPicker(!showPicker)}
+            style={{background:'none',border:'1px dashed #334155',borderRadius:12,padding:'2px 8px',
+              color:'#475569',cursor:'pointer',fontSize:11}}>+tag</button>
+          {showPicker&&(
+            <div style={{position:'absolute',left:0,top:22,zIndex:300,background:'#0d1827',
+              border:`1px solid ${C.bBlue}`,borderRadius:8,padding:8,width:180}}>
+              <div style={{display:'flex',flexWrap:'wrap',gap:4}}>
+                {ALL_TAGS.filter(t=>!list.includes(t)).map(t=>(
+                  <button key={t} onClick={()=>{onChange([...list,t].join(','));setShowPicker(false);}}
+                    style={{...btn('#1e293b','#94a3b8',true),padding:'3px 8px',fontSize:11}}>{t}</button>
+                ))}
+              </div>
+            </div>
+          )}
+        </div>
+      )}
+    </div>
+  );
+}
+
+// ══════════════════════════════════════════════
+// STAR RATING
+// ══════════════════════════════════════════════
+function StarRating({ rating, onChange, size=16 }) {
+  const [hover, setHover] = React.useState(0);
+  const display = hover || rating;
+  return (
+    <div style={{display:'flex',gap:1,alignItems:'center'}}>
+      {[1,2,3,4,5].map(n=>(
+        <span key={n}
+          style={{fontSize:size,cursor:onChange?'pointer':'default',
+            color:n<=display?'#fbbf24':'#334155',lineHeight:1,userSelect:'none',
+            transition:'color 0.1s'}}
+          onMouseEnter={()=>onChange&&setHover(n)}
+          onMouseLeave={()=>onChange&&setHover(0)}
+          onClick={()=>onChange&&onChange(rating===n?0:n)}
+        >★</span>
+      ))}
+    </div>
+  );
+}
+
+// ══════════════════════════════════════════════
+// RESTAURANT LOGO
+// ══════════════════════════════════════════════
+function RestaurantLogo({ restaurant, size=30 }) {
+  const [phase, setPhase] = React.useState(0);
+  // phase 0 = try best source, 1 = try fallback, 2 = emoji
+  const cat   = restaurant?.category;
+  const emoji = cat==='fast_food' ? '🍔' : cat==='casual' ? '🍴' : '🍷';
+  const domain = restaurant && RESTAURANT_LOGOS[restaurant.id];
+  const photo  = restaurant?.photo; // Places photo reference name e.g. "places/ChIJ.../photos/..."
+  const apiKey = photo ? (loadLocal().placesKey || '') : '';
+
+  // Determine src for each phase
+  let src = null;
+  if (phase === 0) {
+    if (photo && apiKey)
+      src = `https://places.googleapis.com/v1/${photo}/media?maxWidthPx=${size*2}&key=${apiKey}`;
+    else if (domain)
+      src = `https://www.google.com/s2/favicons?domain=${domain}&sz=64`;
+  } else if (phase === 1 && domain) {
+    src = `https://www.google.com/s2/favicons?domain=${domain}&sz=64`;
+  }
+
+  if (!src) {
+    return (
+      <div style={{width:size,height:size,display:'flex',alignItems:'center',
+        justifyContent:'center',fontSize:size*0.65,flexShrink:0,lineHeight:1}}>
+        {emoji}
+      </div>
+    );
+  }
+  return (
+    <div style={{width:size,height:size,background:'#fff',borderRadius:6,overflow:'hidden',
+      flexShrink:0,display:'flex',alignItems:'center',justifyContent:'center'}}>
+      <img
+        src={src}
+        alt={restaurant?.name}
+        style={{width:'100%',height:'100%',objectFit:'cover'}}
+        onError={()=>setPhase(p=>p+1)}
+      />
+    </div>
+  );
+}
+
+function mapsUrl(name, zip) {
+  return `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(name+(zip?' '+zip:''))}`;
+}
+
+// ══════════════════════════════════════════════
+// ONBOARDING
+// ══════════════════════════════════════════════
+function OnboardingScreen({ onComplete }) {
+  const [step, setStep] = React.useState(1);
+  const [zipInput, setZipInput] = React.useState('');
+  const [detState, setDetState] = React.useState('');
+  const [zipErr, setZipErr] = React.useState('');
+  const [dbRests, setDbRests] = React.useState([]);
+  const [configs, setConfigs] = React.useState({});
+  const [catTab, setCatTab] = React.useState('fast_food');
+  const [search, setSearch] = React.useState('');
+  // Cloud restore during onboarding
+  const [showRestore, setShowRestore] = React.useState(false);
+  const [restoreUrl, setRestoreUrl] = React.useState('');
+  const [restoreStatus, setRestoreStatus] = React.useState('');
+  const [restoring, setRestoring] = React.useState(false);
+
+  function handleZip() {
+    const st = zipToState(zipInput);
+    if (!st) { setZipErr('Zip not recognized — try again.'); return; }
+    const avail = getAvailableForState(st);
+    const init = {};
+    avail.forEach(r => { init[r.id] = { active:false, frequency_days:30 }; });
+    setDetState(st); setDbRests(avail); setConfigs(init); setZipErr(''); setStep(2);
+  }
+
+  async function handleCloudRestore() {
+    if (!restoreUrl.includes('script.google.com')) { setRestoreStatus('⚠ Paste your full Apps Script /exec URL'); return; }
+    setRestoring(true); setRestoreStatus('Connecting…');
+    // Temporarily store the URL so api() can use it
+    saveLocal({...loadLocal(), backendUrl: restoreUrl});
+    try {
+      const res = await api({action:'get_all'});
+      if (res?.ok) {
+        const cfg = {};
+        (res.settings||[]).forEach(s=>{ cfg[s.key]=s.value; });
+        const groups = (res.groups||[]).map(g=>({
+          ...g,
+          restaurant_ids: typeof g.restaurant_ids==='string'
+            ? g.restaurant_ids.split(',').filter(Boolean)
+            : (g.restaurant_ids||[])
+        }));
+        onComplete({
+          zip: cfg.zip||'00000', state: cfg.state||'??',
+          restaurants: res.restaurants||[],
+          visits: (res.visits||[]).map(v=>({...v, date:normalizeDate(v.date)})),
+          groups
+        });
+      } else {
+        setRestoreStatus('⚠ Could not reach Sheets — check the URL and redeploy as "Anyone"');
+        setRestoring(false);
+      }
+    } catch(e) { setRestoreStatus('⚠ Error: '+e.message); setRestoring(false); }
+  }
+
+  function toggle(id) { setConfigs(c=>({...c,[id]:{...c[id],active:!c[id].active}})); }
+  function setFreq(id,d) { setConfigs(c=>({...c,[id]:{...c[id],frequency_days:d}})); }
+
+  function done() {
+    const rests = dbRests.filter(r=>configs[r.id]?.active).map(r=>({
+      id:r.id, name:r.name, category:r.category,
+      frequency_days:String(configs[r.id].frequency_days),
+      tags: FOOD_TAGS[r.id]||'', active:'true', custom:'false',
+    }));
+    onComplete({ zip:zipInput, state:detState, restaurants:rests });
+  }
+
+  const filtered = dbRests.filter(r=>r.category===catTab&&(!search||r.name.toLowerCase().includes(search.toLowerCase())));
+  const count = Object.values(configs).filter(c=>c.active).length;
+
+  if (step===1) return (
+    <div style={{minHeight:'100vh',background:C.bg,display:'flex',alignItems:'center',justifyContent:'center',padding:24}}>
+      <div style={{width:'100%',maxWidth:360}}>
+        <div style={{textAlign:'center',marginBottom:32}}>
+          <div style={{fontSize:52}}>🎡</div>
+          <div style={{fontSize:26,color:C.text,margin:'8px 0 6px',fontFamily:'Georgia,serif'}}>WheelMeal</div>
+          <div style={{color:C.muted,fontSize:14}}>Spin. Eat. Repeat.</div>
+        </div>
+        <div style={{background:C.card,border:`1px solid ${C.bBlue}`,borderRadius:14,padding:20}}>
+          <div style={{color:C.mid,fontSize:13,marginBottom:10}}>Enter your zip code to get started</div>
+          <input style={{...inp,fontSize:20,textAlign:'center',letterSpacing:6,marginBottom:8}}
+            type="text" inputMode="numeric" maxLength={5} placeholder="10001"
+            value={zipInput}
+            onChange={e=>{setZipInput(e.target.value.replace(/\D/g,'').slice(0,5));setZipErr('');}}
+            onKeyDown={e=>e.key==='Enter'&&zipInput.length===5&&handleZip()}
+          />
+          {zipErr&&<div style={{color:C.red,fontSize:12,marginBottom:8}}>{zipErr}</div>}
+          <button style={{...btn('#1d4ed8','#fff'),width:'100%',marginTop:4,opacity:zipInput.length!==5?0.4:1}}
+            onClick={handleZip} disabled={zipInput.length!==5}>Continue →</button>
+        </div>
+
+        {/* Cloud restore shortcut */}
+        <div style={{marginTop:16,textAlign:'center'}}>
+          <button onClick={()=>setShowRestore(!showRestore)}
+            style={{background:'none',border:'none',color:C.muted,fontSize:12,cursor:'pointer',textDecoration:'underline'}}>
+            Already set up on another device? Restore from cloud ↓
+          </button>
+        </div>
+        {showRestore&&(
+          <div style={{background:C.card,border:`1px solid ${C.border}`,borderRadius:14,padding:16,marginTop:8}}>
+            <div style={{color:C.mid,fontSize:12,marginBottom:8}}>Paste your Apps Script URL to restore all your data:</div>
+            <input style={{...inp,fontSize:11,marginBottom:8}}
+              placeholder="https://script.google.com/macros/s/.../exec"
+              value={restoreUrl} onChange={e=>setRestoreUrl(e.target.value)} />
+            {restoreStatus&&<div style={{color:restoreStatus.includes('⚠')?C.orange:C.green,fontSize:12,marginBottom:8}}>{restoreStatus}</div>}
+            <button style={{...btn('#1e3a5f','#7dd3fc'),width:'100%',opacity:restoring?0.5:1}}
+              onClick={handleCloudRestore} disabled={restoring}>
+              {restoring?'Restoring…':'↓ Restore from Cloud'}
+            </button>
+          </div>
+        )}
+      </div>
+    </div>
+  );
+
+  return (
+    <div style={{minHeight:'100vh',background:C.bg,color:C.text,fontFamily:'Georgia,serif',paddingBottom:90}}>
+      <div style={{position:'sticky',top:0,zIndex:100,background:C.bar,borderBottom:`1px solid ${C.border}`,padding:'12px 14px'}}>
+        <div style={{display:'flex',justifyContent:'space-between',alignItems:'center',marginBottom:10}}>
+          <div>
+            <div style={{fontSize:15,fontWeight:700}}>Pick Your Restaurants</div>
+            <div style={{color:C.muted,fontSize:11}}>📍 {zipInput} · {detState} · {count} selected</div>
+          </div>
+          <button style={{...btn('#166534','#4ade80'),padding:'8px 16px',fontSize:13,opacity:count===0?0.4:1}}
+            onClick={done} disabled={count===0}>Done ✓</button>
+        </div>
+        <div style={{display:'flex',gap:7,overflowX:'auto',paddingBottom:4}}>
+          {[['fast_food','🍔 Fast Food'],['casual','🍴 Casual'],['sit_down','🍷 Sit-Down']].map(([k,l])=>(
+            <button key={k} style={pill(catTab===k)} onClick={()=>setCatTab(k)}>{l}</button>
+          ))}
+        </div>
+        <input style={{...inp,marginTop:8,fontSize:13,padding:'7px 12px'}}
+          placeholder="Search..." value={search} onChange={e=>setSearch(e.target.value)} />
+      </div>
+      <div style={{padding:'8px 12px'}}>
+        {filtered.map(r=>{
+          const cfg=configs[r.id]||{};
+          return (
+            <div key={r.id} style={card({borderColor:cfg.active?C.bBlue:C.border})}>
+              <div style={{display:'flex',alignItems:'center',gap:12}}>
+                <div onClick={()=>toggle(r.id)} style={{
+                  width:24,height:24,borderRadius:6,flexShrink:0,cursor:'pointer',
+                  border:`2px solid ${cfg.active?C.blue:'#334155'}`,
+                  background:cfg.active?'#1d4ed8':'transparent',
+                  display:'flex',alignItems:'center',justifyContent:'center',color:'#fff',fontSize:13
+                }}>{cfg.active?'✓':''}</div>
+                <div style={{flex:1}}>
+                  <div style={{color:cfg.active?C.text:'#64748b',fontSize:14,fontWeight:cfg.active?700:400}}>{r.name}</div>
+                  {FOOD_TAGS[r.id]&&<div style={{color:'#334155',fontSize:11,marginTop:2}}>{FOOD_TAGS[r.id].replace(/,/g,' · ')}</div>}
+                </div>
+              </div>
+              {cfg.active&&(
+                <div style={{marginTop:10,paddingTop:10,borderTop:`1px solid ${C.border}`}}>
+                  <div style={{color:C.muted,fontSize:11,marginBottom:6}}>Max frequency:</div>
+                  <div style={{display:'flex',flexWrap:'wrap',gap:6}}>
+                    {[[7,'Weekly'],[14,'Biweekly'],[30,'Monthly']].map(([d,l])=>(
+                      <button key={d} style={pill(cfg.frequency_days===d)} onClick={()=>setFreq(r.id,d)}>{l}</button>
+                    ))}
+                    <button style={pill(![7,14,30].includes(cfg.frequency_days))} onClick={()=>{
+                      const d=parseInt(window.prompt('Minimum days between visits:'));
+                      if(d>0) setFreq(r.id,d);
+                    }}>Custom{![7,14,30].includes(cfg.frequency_days)?` (${cfg.frequency_days}d)`:''}</button>
+                  </div>
+                  <div style={{color:C.cyan,fontSize:11,marginTop:5}}>✓ Max once every {cfg.frequency_days} day{cfg.frequency_days!==1?'s':''}</div>
+                </div>
+              )}
+            </div>
+          );
+        })}
+      </div>
+    </div>
+  );
+}
+
+// ══════════════════════════════════════════════
+// SUGGEST TAB
+// ══════════════════════════════════════════════
+function SuggestTab({ restaurants, visits, groups, onLogVisit, zip }) {
+  const [catFilter, setCatFilter] = React.useState('all');
+  const [tagFilter, setTagFilter] = React.useState('');
+  const today = todayStr();
+
+  const active = restaurants.filter(r=>r.active==='true'||r.active===true);
+
+  // All tags present in the user's tracked restaurants
+  const presentTags = [...new Set(active.flatMap(r=>parseTags(r.tags)))].sort();
+
+  const withStatus = active.map(r=>{
+    const info = getAllowanceInfo(r, visits, groups);
+    const rating = getRestaurantRating(r.id, visits);
+    return {...r, ...info, rating};
+  });
+
+  const filtered = withStatus
+    .filter(r=>catFilter==='all'||r.category===catFilter)
+    .filter(r=>!tagFilter||parseTags(r.tags).includes(tagFilter))
+    .sort((a,b)=>{
+      // Available first
+      if(a.allowed&&!b.allowed) return -1;
+      if(!a.allowed&&b.allowed) return 1;
+      // Within each group: rated (desc) first, then unrated
+      const aRated = a.rating>0, bRated = b.rating>0;
+      if(aRated&&!bRated) return -1;
+      if(!aRated&&bRated) return 1;
+      if(aRated&&bRated) return b.rating-a.rating;
+      // Both unrated: sort by days since (longest first) or alpha
+      if(a.allowed&&b.allowed) {
+        if(a.daysSince===null&&b.daysSince!==null) return -1;
+        if(a.daysSince!==null&&b.daysSince===null) return 1;
+        if(a.daysSince===null&&b.daysSince===null) return a.name.localeCompare(b.name);
+        return (b.daysSince||0)-(a.daysSince||0);
+      }
+      return (a.daysUntil||0)-(b.daysUntil||0);
+    });
+
+  const allowedCount = filtered.filter(r=>r.allowed).length;
+
+  return (
+    <div style={{paddingBottom:80}}>
+      <div style={{position:'sticky',top:0,zIndex:50,background:C.bar,borderBottom:`1px solid ${C.border}`,padding:'10px 12px'}}>
+        {/* Category filter */}
+        <div style={{display:'flex',gap:6,overflowX:'auto',paddingBottom:5}}>
+          {[['all','🍽 All'],['fast_food','🍔 Fast Food'],['casual','🍴 Casual'],['sit_down','🍷 Sit-Down']].map(([k,l])=>(
+            <button key={k} style={pill(catFilter===k)} onClick={()=>setCatFilter(k)}>{l}</button>
+          ))}
+        </div>
+        {/* Food type filter */}
+        {presentTags.length>0&&(
+          <div style={{display:'flex',gap:5,overflowX:'auto',paddingBottom:3,marginTop:6}}>
+            <button style={pill(!tagFilter,true)} onClick={()=>setTagFilter('')}>All Types</button>
+            {presentTags.map(t=>(
+              <button key={t} style={pill(tagFilter===t,true)} onClick={()=>setTagFilter(tagFilter===t?'':t)}>{t}</button>
+            ))}
+          </div>
+        )}
+        <div style={{color:C.muted,fontSize:11,marginTop:5}}>
+          {allowedCount} of {filtered.length} available today
+        </div>
+      </div>
+
+      <div style={{padding:'8px 12px'}}>
+        {filtered.length===0&&(
+          <div style={{textAlign:'center',padding:60,color:C.muted}}>
+            <div style={{fontSize:36,marginBottom:8}}>🍽</div>
+            <div>No restaurants match this filter.</div>
+          </div>
+        )}
+        {filtered.map(r=>(
+          <div key={r.id} style={{...card({borderColor:r.allowed?C.bGreen:C.border,background:r.allowed?'#0a1a10':C.card}),opacity:r.allowed?1:0.65}}>
+            <div style={{display:'flex',alignItems:'center',justifyContent:'space-between',gap:10}}>
+              <div style={{flex:1}}>
+                <div style={{display:'flex',alignItems:'center',gap:8}}>
+                  <RestaurantLogo restaurant={r} size={30}/>
+                  <span style={{color:r.allowed?C.text:'#64748b',fontSize:15,fontWeight:700}}>{r.name}</span>
+                  {r.rating>0&&<StarRating rating={r.rating} size={13}/>}
+                </div>
+                <div style={{color:C.muted,fontSize:11,marginTop:3,display:'flex',alignItems:'center',gap:8,flexWrap:'wrap'}}>
+                  <span>{CAT_LABELS[r.category]} · every {r.frequency_days}d{parseTags(r.tags).length>0?` · ${parseTags(r.tags).join(', ')}`:''}</span>
+                  <a href={mapsUrl(r.name,zip)} target="_blank" rel="noreferrer"
+                    style={{color:C.cyan,textDecoration:'none',fontSize:11,whiteSpace:'nowrap'}}>📍 Maps</a>
+                </div>
+                <div style={{fontSize:11,marginTop:3}}>
+                  {r.allowed?(
+                    <span style={{color:C.green}}>
+                      ✓ {r.daysSince===null?'Never visited — fair game!':`Last visit ${r.daysSince}d ago`}
+                    </span>
+                  ):r.reason==='group'?(
+                    <span style={{color:'#a855f7'}}>🔗 Group "{r.groupName}" — available in {r.daysUntil}d</span>
+                  ):(
+                    <span style={{color:C.orange}}>⏳ Available in {r.daysUntil}d</span>
+                  )}
+                </div>
+              </div>
+              {r.allowed&&(
+                <button onClick={()=>onLogVisit(r)}
+                  style={{...btn('#166534','#4ade80',true),flexShrink:0}}>Log Visit</button>
+              )}
+            </div>
+          </div>
+        ))}
+      </div>
+    </div>
+  );
+}
+
+// ══════════════════════════════════════════════
+// SPIN TAB
+// ══════════════════════════════════════════════
+function SpinTab({ restaurants, visits, groups, onLogVisit, zip }) {
+  const canvasUnratedRef = React.useRef(null);
+  const canvasRatedRef   = React.useRef(null);
+  const animRef          = React.useRef(null);
+  const angleUnratedRef  = React.useRef(0);
+  const angleRatedRef    = React.useRef(0);
+  const confettiRef      = React.useRef(null);
+
+  const [spinning,    setSpinning]    = React.useState(false);
+  const [winners,     setWinners]     = React.useState(null);
+  const [showWinners, setShowWinners] = React.useState(false);
+  const [catFilter,   setCatFilter]   = React.useState('all');
+  const [tagFilter,   setTagFilter]   = React.useState('');
+
+  const active = restaurants.filter(r=>r.active==='true'||r.active===true);
+  const presentTags = [...new Set(active.flatMap(r=>parseTags(r.tags)))].sort();
+
+  const allAvailable = React.useMemo(()=>
+    active
+      .filter(r=>getAllowanceInfo(r,visits,groups).allowed)
+      .filter(r=>catFilter==='all'||r.category===catFilter)
+      .filter(r=>!tagFilter||parseTags(r.tags).includes(tagFilter)),
+    [restaurants,visits,groups,catFilter,tagFilter]
+  );
+
+  // Split available pool into rated (weighted) and unrated (equal)
+  const unratedOptions = React.useMemo(()=>
+    allAvailable.filter(r=>getRestaurantRating(r.id,visits)===0),
+    [allAvailable,visits]
+  );
+  const ratedOptions = React.useMemo(()=>
+    allAvailable
+      .filter(r=>getRestaurantRating(r.id,visits)>0)
+      .map(r=>({...r, weight:getRestaurantRating(r.id,visits)})),
+    [allAvailable,visits]
+  );
+
+  // ── Draw a single wheel ──
+  function drawWheelCanvas(canvasRef, options, angle, weighted) {
+    const canvas = canvasRef.current;
+    if (!canvas) return;
+    const ctx = canvas.getContext('2d');
+    const W = canvas.width, H = canvas.height;
+    const cx = W/2, cy = H/2;
+    const r = Math.min(W,H)/2 - 12;
+    ctx.clearRect(0,0,W,H);
+
+    if (options.length===0) {
+      ctx.beginPath(); ctx.arc(cx,cy,r,0,Math.PI*2);
+      ctx.fillStyle='#0f172a'; ctx.fill();
+      ctx.strokeStyle='#1e293b'; ctx.lineWidth=2; ctx.stroke();
+      ctx.fillStyle='#475569'; ctx.font='10px Georgia';
+      ctx.textAlign='center'; ctx.textBaseline='middle';
+      ctx.fillText('None available',cx,cy);
+      return;
+    }
+
+    const n = options.length;
+    // Build slice angle boundaries
+    let slices;
+    if (weighted) {
+      const total = options.reduce((s,o)=>s+o.weight,0);
+      let cum=0;
+      slices = options.map(o=>{
+        const start=(cum/total)*Math.PI*2; cum+=o.weight;
+        return {start, end:(cum/total)*Math.PI*2};
+      });
+    } else {
+      const sz=(Math.PI*2)/n;
+      slices = options.map((_,i)=>({start:i*sz, end:(i+1)*sz}));
+    }
+
+    options.forEach((opt,i)=>{
+      const sa=angle+slices[i].start, ea=angle+slices[i].end;
+      const color=WHEEL_COLORS[i%WHEEL_COLORS.length];
+      ctx.beginPath(); ctx.moveTo(cx,cy); ctx.arc(cx,cy,r,sa,ea); ctx.closePath();
+      ctx.fillStyle=color; ctx.fill();
+      // Sheen
+      ctx.beginPath(); ctx.moveTo(cx,cy); ctx.arc(cx,cy,r,sa,ea); ctx.closePath();
+      const hg=ctx.createRadialGradient(cx,cy,r*0.55,cx,cy,r);
+      hg.addColorStop(0,'rgba(255,255,255,0)'); hg.addColorStop(1,'rgba(255,255,255,0.13)');
+      ctx.fillStyle=hg; ctx.fill();
+      // Divider
+      ctx.beginPath(); ctx.moveTo(cx,cy);
+      ctx.lineTo(cx+Math.cos(sa)*r,cy+Math.sin(sa)*r);
+      ctx.strokeStyle='rgba(0,0,0,0.45)'; ctx.lineWidth=1.5; ctx.stroke();
+      // Label
+      ctx.save(); ctx.translate(cx,cy);
+      ctx.rotate(sa+(slices[i].end-slices[i].start)/2);
+      ctx.textAlign='right'; ctx.textBaseline='middle';
+      const fontSize=Math.max(8,Math.min(11,Math.round(160/Math.max(n,8))));
+      ctx.font=`bold ${fontSize}px Georgia,serif`;
+      ctx.fillStyle='#fff'; ctx.shadowColor='rgba(0,0,0,0.85)'; ctx.shadowBlur=4;
+      const maxW=r-18; let text=opt.name;
+      if(ctx.measureText(text).width>maxW){
+        while(text.length>2&&ctx.measureText(text+'…').width>maxW) text=text.slice(0,-1);
+        text+='…';
+      }
+      ctx.fillText(text,r-10,0); ctx.restore();
+    });
+    // Outer ring
+    ctx.beginPath(); ctx.arc(cx,cy,r,0,Math.PI*2);
+    ctx.strokeStyle='rgba(255,255,255,0.18)'; ctx.lineWidth=2.5; ctx.stroke();
+    // Center cap
+    const cg=ctx.createRadialGradient(cx-3,cy-3,1,cx,cy,16);
+    cg.addColorStop(0,'#334155'); cg.addColorStop(1,'#0f172a');
+    ctx.beginPath(); ctx.arc(cx,cy,16,0,Math.PI*2);
+    ctx.fillStyle=cg; ctx.fill(); ctx.strokeStyle='#f97316'; ctx.lineWidth=2; ctx.stroke();
+    // Pointer
+    ctx.save(); ctx.translate(cx,12);
+    ctx.beginPath(); ctx.moveTo(0,18); ctx.lineTo(-9,0); ctx.lineTo(9,0); ctx.closePath();
+    ctx.fillStyle='#fff'; ctx.shadowColor='rgba(249,115,22,0.9)'; ctx.shadowBlur=10;
+    ctx.fill(); ctx.strokeStyle='#f97316'; ctx.lineWidth=1.5; ctx.stroke(); ctx.restore();
+  }
+
+  // ── Find winner from weighted slices ──
+  function findWeightedWinner(options, angle) {
+    if(!options.length) return null;
+    const total=options.reduce((s,o)=>s+o.weight,0);
+    let cum=0;
+    const slices=options.map(o=>{const s=(cum/total)*Math.PI*2;cum+=o.weight;return{start:s,end:(cum/total)*Math.PI*2};});
+    const fa=((angle%(Math.PI*2))+Math.PI*2)%(Math.PI*2);
+    const pa=(((-Math.PI/2)-fa)%(Math.PI*2)+Math.PI*2)%(Math.PI*2);
+    const idx=slices.findIndex(s=>pa>=s.start&&pa<s.end);
+    return options[idx>=0?idx:0];
+  }
+  function findEqualWinner(options, angle) {
+    if(!options.length) return null;
+    const n=options.length, sz=(Math.PI*2)/n;
+    const fa=((angle%(Math.PI*2))+Math.PI*2)%(Math.PI*2);
+    const pa=(((-Math.PI/2)-fa)%(Math.PI*2)+Math.PI*2)%(Math.PI*2);
+    return options[Math.floor(pa/sz)%n]||options[0];
+  }
+
+  function redrawAll() {
+    drawWheelCanvas(canvasUnratedRef, unratedOptions, angleUnratedRef.current, false);
+    drawWheelCanvas(canvasRatedRef,   ratedOptions,   angleRatedRef.current,   true);
+  }
+
+  React.useEffect(()=>{ redrawAll(); },[]);
+  React.useEffect(()=>{ if(!showWinners) redrawAll(); },
+    [unratedOptions.length,ratedOptions.length,catFilter,tagFilter,showWinners]);
+
+  function spin() {
+    if(spinning||unratedOptions.length<1) return;
+    setSpinning(true); setShowWinners(false); setWinners(null);
+    confettiRef.current=Array.from({length:28},(_,i)=>({
+      left:4+Math.random()*92, top:2+Math.random()*40,
+      size:5+Math.random()*9, round:Math.random()>0.45,
+      color:WHEEL_COLORS[i%WHEEL_COLORS.length],
+      delay:Math.random()*0.65, dur:0.8+Math.random()*1.3,
+    }));
+    const duration=3600+Math.random()*1600;
+    const duU=(5+Math.floor(Math.random()*6))*Math.PI*2+Math.random()*Math.PI*2;
+    const duR=(5+Math.floor(Math.random()*6))*Math.PI*2+Math.random()*Math.PI*2;
+    const s0U=angleUnratedRef.current, s0R=angleRatedRef.current;
+    const t0=performance.now();
+    function frame(now) {
+      const t=Math.min((now-t0)/duration,1);
+      const e=1-Math.pow(1-t,5);
+      angleUnratedRef.current=s0U+duU*e;
+      angleRatedRef.current  =s0R+duR*e;
+      drawWheelCanvas(canvasUnratedRef,unratedOptions,angleUnratedRef.current,false);
+      drawWheelCanvas(canvasRatedRef,ratedOptions,angleRatedRef.current,true);
+      if(t<1){animRef.current=requestAnimationFrame(frame);return;}
+      const unratedWinner=findEqualWinner(unratedOptions,angleUnratedRef.current);
+      const ratedWinner=ratedOptions.length>0?findWeightedWinner(ratedOptions,angleRatedRef.current):null;
+      setWinners({unrated:unratedWinner,rated:ratedWinner});
+      setSpinning(false);
+      setTimeout(()=>setShowWinners(true),200);
+    }
+    animRef.current=requestAnimationFrame(frame);
+  }
+
+  return (
+    <div style={{paddingBottom:80}}>
+      <style>{`
+        @keyframes winnerZoomIn {
+          0%  { transform:scale(0.35) translateY(40px); opacity:0; }
+          72% { transform:scale(1.06) translateY(-5px); opacity:1; }
+          100%{ transform:scale(1) translateY(0); opacity:1; }
+        }
+        @keyframes confettiFall {
+          0%  { transform:translateY(0) rotate(0deg) scale(1); opacity:1; }
+          100%{ transform:translateY(140px) rotate(600deg) scale(0.2); opacity:0; }
+        }
+        @keyframes wheelGlow {
+          0%,100%{ filter:drop-shadow(0 0 5px rgba(249,115,22,0.25)); }
+          50%    { filter:drop-shadow(0 0 22px rgba(249,115,22,0.85)) drop-shadow(0 0 8px rgba(251,191,36,0.5)); }
+        }
+        @keyframes spinBtnPulse {
+          0%,100%{ transform:scale(1);     box-shadow:0 4px 22px rgba(239,68,68,0.4); }
+          50%    { transform:scale(1.035); box-shadow:0 6px 36px rgba(249,115,22,0.75); }
+        }
+        .wheel-glow-anim { animation:wheelGlow 1.8s ease-in-out infinite; }
+        .spin-btn-anim   { animation:spinBtnPulse 2.2s ease-in-out infinite; }
+      `}</style>
+
+      {/* Filters */}
+      <div style={{position:'sticky',top:0,zIndex:50,background:C.bar,borderBottom:`1px solid ${C.border}`,padding:'10px 12px'}}>
+        <div style={{display:'flex',gap:6,overflowX:'auto',paddingBottom:5}}>
+          {[['all','🍽 All'],['fast_food','🍔 Fast Food'],['casual','🍴 Casual'],['sit_down','🍷 Sit-Down']].map(([k,l])=>(
+            <button key={k} style={pill(catFilter===k)} onClick={()=>{setCatFilter(k);setShowWinners(false);setWinners(null);}}>{l}</button>
+          ))}
+        </div>
+        {presentTags.length>0&&(
+          <div style={{display:'flex',gap:5,overflowX:'auto',paddingBottom:3,marginTop:6}}>
+            <button style={pill(!tagFilter,true)} onClick={()=>{setTagFilter('');setShowWinners(false);setWinners(null);}}>All Types</button>
+            {presentTags.map(t=>(
+              <button key={t} style={pill(tagFilter===t,true)} onClick={()=>{setTagFilter(tagFilter===t?'':t);setShowWinners(false);setWinners(null);}}>{t}</button>
+            ))}
+          </div>
+        )}
+        <div style={{display:'flex',gap:16,marginTop:5}}>
+          <span style={{color:C.muted,fontSize:11}}>🆕 {unratedOptions.length} new</span>
+          <span style={{color:'#a16207',fontSize:11}}>⭐ {ratedOptions.length} rated</span>
+        </div>
+      </div>
+
+      {/* Two wheels side by side */}
+      <div style={{display:'flex',gap:6,padding:'14px 8px 0',justifyContent:'center',alignItems:'flex-start'}}>
+        <div style={{flex:1,maxWidth:190,display:'flex',flexDirection:'column',alignItems:'center',gap:5}}>
+          <div style={{color:C.mid,fontSize:10,fontWeight:700,letterSpacing:1,textTransform:'uppercase'}}>🆕 New</div>
+          <canvas ref={canvasUnratedRef} width={200} height={200}
+            className={winners&&!spinning?'wheel-glow-anim':''}
+            style={{borderRadius:'50%',display:'block',width:'100%',height:'auto'}}/>
+        </div>
+        <div style={{flex:1,maxWidth:190,display:'flex',flexDirection:'column',alignItems:'center',gap:5}}>
+          <div style={{color:'#a16207',fontSize:10,fontWeight:700,letterSpacing:1,textTransform:'uppercase'}}>⭐ Rated</div>
+          <canvas ref={canvasRatedRef} width={200} height={200}
+            className={winners&&!spinning&&ratedOptions.length>0?'wheel-glow-anim':''}
+            style={{borderRadius:'50%',display:'block',width:'100%',height:'auto',opacity:ratedOptions.length===0?0.4:1}}/>
+        </div>
+      </div>
+      {ratedOptions.length===0&&(
+        <div style={{textAlign:'center',color:'#475569',fontSize:11,marginTop:6,padding:'0 16px'}}>
+          Rate some restaurants after visiting to unlock the rated wheel
+        </div>
+      )}
+
+      {/* Spin button */}
+      <div style={{display:'flex',justifyContent:'center',padding:'14px 12px 8px'}}>
+        {unratedOptions.length<1 ? (
+          <div style={{color:C.muted,fontSize:13,textAlign:'center',maxWidth:260,lineHeight:1.6}}>
+            {allAvailable.length===0
+              ? '🎉 Everything is on cooldown!'
+              : 'No new restaurants available — try a broader filter.'}
+          </div>
+        ) : (
+          <button onClick={spin} disabled={spinning}
+            className={spinning?'':'spin-btn-anim'}
+            style={{padding:'14px 46px',borderRadius:50,border:'none',cursor:spinning?'default':'pointer',
+              fontSize:17,fontFamily:'Georgia,serif',fontWeight:700,letterSpacing:0.4,
+              background:spinning?'#1e293b':'linear-gradient(135deg,#f97316 0%,#ef4444 100%)',
+              color:spinning?C.muted:'#fff',transition:'background 0.3s'}}>
+            {spinning?'🎡  Spinning…':'🎡  Spin!'}
+          </button>
+        )}
+      </div>
+
+      {/* Winners overlay */}
+      {showWinners&&winners&&(
+        <div style={{position:'fixed',inset:0,zIndex:500,background:'rgba(5,8,15,0.93)',
+          display:'flex',flexDirection:'column',alignItems:'center',justifyContent:'center',
+          padding:'16px',overflowY:'auto'}}
+          onClick={e=>{if(e.target===e.currentTarget)setShowWinners(false);}}>
+          {(confettiRef.current||[]).map((c,i)=>(
+            <div key={i} style={{position:'absolute',left:`${c.left}%`,top:`${c.top}%`,
+              width:c.size,height:c.size,borderRadius:c.round?'50%':'3px',
+              background:c.color,animation:`confettiFall ${c.dur}s ease-in ${c.delay}s forwards`,
+              pointerEvents:'none'}}/>
+          ))}
+          <div style={{color:C.muted,fontSize:11,letterSpacing:2,textTransform:'uppercase',
+            marginBottom:14,position:'relative',zIndex:1}}>
+            {winners.rated?'The wheels have spoken!':'The wheel has spoken!'}
+          </div>
+          <div style={{display:'flex',gap:10,maxWidth:420,width:'100%',position:'relative',
+            zIndex:1,flexWrap:'wrap',justifyContent:'center'}}>
+            {/* New pick */}
+            {winners.unrated&&(
+              <div style={{flex:'1 1 145px',minWidth:145,
+                background:'linear-gradient(155deg,#0f172a 0%,#1e293b 100%)',
+                border:'2px solid #22c55e',borderRadius:18,padding:'18px 14px',
+                textAlign:'center',animation:'winnerZoomIn 0.48s cubic-bezier(0.34,1.56,0.64,1) both',
+                boxShadow:'0 0 30px #22c55e25'}}>
+                <div style={{color:'#4ade80',fontSize:9,letterSpacing:1.5,textTransform:'uppercase',marginBottom:6}}>🆕 New Pick</div>
+                <div style={{display:'flex',justifyContent:'center',marginBottom:6}}>
+                  <RestaurantLogo restaurant={winners.unrated} size={48}/>
+                </div>
+                <div style={{fontSize:15,fontWeight:700,color:'#fff',marginBottom:3,lineHeight:1.2}}>{winners.unrated.name}</div>
+                <div style={{fontSize:10,color:C.muted,marginBottom:4}}>{CAT_LABELS[winners.unrated.category]}</div>
+                <a href={mapsUrl(winners.unrated.name,zip)} target="_blank" rel="noreferrer"
+                  style={{display:'block',color:C.cyan,fontSize:11,textDecoration:'none',marginBottom:10}}>📍 Find on Maps</a>
+                <button onClick={()=>{setShowWinners(false);onLogVisit(winners.unrated);}}
+                  style={{padding:'8px 12px',borderRadius:10,border:'none',cursor:'pointer',fontSize:12,
+                    fontFamily:'Georgia,serif',fontWeight:700,background:'#166534',color:'#4ade80',width:'100%'}}>
+                  ✓ Let's eat!
+                </button>
+              </div>
+            )}
+            {/* Rated pick */}
+            {winners.rated&&(
+              <div style={{flex:'1 1 145px',minWidth:145,
+                background:'linear-gradient(155deg,#0f172a 0%,#1e293b 100%)',
+                border:'2px solid #fbbf24',borderRadius:18,padding:'18px 14px',
+                textAlign:'center',animation:'winnerZoomIn 0.48s cubic-bezier(0.34,1.56,0.64,1) 0.1s both',
+                boxShadow:'0 0 30px #fbbf2425'}}>
+                <div style={{color:'#fbbf24',fontSize:9,letterSpacing:1.5,textTransform:'uppercase',marginBottom:6}}>⭐ Rated Pick</div>
+                <div style={{display:'flex',justifyContent:'center',marginBottom:6}}>
+                  <RestaurantLogo restaurant={winners.rated} size={48}/>
+                </div>
+                <div style={{fontSize:15,fontWeight:700,color:'#fff',marginBottom:3,lineHeight:1.2}}>{winners.rated.name}</div>
+                <div style={{display:'flex',justifyContent:'center',gap:2,marginBottom:3}}>
+                  {[1,2,3,4,5].map(n=>(
+                    <span key={n} style={{fontSize:13,color:n<=winners.rated.weight?'#fbbf24':'#334155'}}>★</span>
+                  ))}
+                </div>
+                <div style={{fontSize:10,color:C.muted,marginBottom:4}}>{CAT_LABELS[winners.rated.category]}</div>
+                <a href={mapsUrl(winners.rated.name,zip)} target="_blank" rel="noreferrer"
+                  style={{display:'block',color:C.cyan,fontSize:11,textDecoration:'none',marginBottom:10}}>📍 Find on Maps</a>
+                <button onClick={()=>{setShowWinners(false);onLogVisit(winners.rated);}}
+                  style={{padding:'8px 12px',borderRadius:10,border:'none',cursor:'pointer',fontSize:12,
+                    fontFamily:'Georgia,serif',fontWeight:700,background:'#78350f',color:'#fde68a',width:'100%'}}>
+                  ✓ Let's eat!
+                </button>
+              </div>
+            )}
+          </div>
+          <button onClick={()=>setShowWinners(false)}
+            style={{background:'none',border:'none',color:C.muted,fontSize:12,cursor:'pointer',
+              marginTop:16,position:'relative',zIndex:1}}>
+            Dismiss
+          </button>
+        </div>
+      )}
+    </div>
+  );
+}
+
+// ══════════════════════════════════════════════
+// LOG TAB
+// ══════════════════════════════════════════════
+function LogTab({ restaurants, visits, onSaveVisit, onDeleteVisit, preSelected, onClearPre }) {
+  const [selected, setSelected] = React.useState(null);
+  const [date, setDate] = React.useState(todayStr());
+  const [notes, setNotes] = React.useState('');
+  const [rating, setRating] = React.useState(0);
+  const [search, setSearch] = React.useState('');
+  const [flash, setFlash] = React.useState('');
+
+  React.useEffect(()=>{ if(preSelected){setSelected(preSelected);setSearch('');onClearPre();} },[preSelected]);
+
+  const active = restaurants.filter(r=>r.active==='true'||r.active===true);
+  const showDrop = search.length>0&&!selected;
+  const dropList = active.filter(r=>r.name.toLowerCase().includes(search.toLowerCase())).slice(0,8);
+
+  function save() {
+    if(!selected) return;
+    const v={ id:Date.now()+'-'+Math.random().toString(36).slice(2,7),
+      restaurant_id:selected.id, restaurant_name:selected.name, date, notes,
+      rating:rating>0?String(rating):'' };
+    onSaveVisit(v);
+    setSelected(null);setSearch('');setNotes('');setDate(todayStr());setRating(0);
+    setFlash('✓ Visit logged!'); setTimeout(()=>setFlash(''),2500);
+  }
+
+  function updateVisitRating(v, newRating) {
+    onSaveVisit({...v, rating:newRating>0?String(newRating):''});
+  }
+
+  const recent = [...visits].sort((a,b)=>b.date>a.date?1:-1).slice(0,40);
+
+  return (
+    <div style={{padding:'12px 12px 80px',fontFamily:'Georgia,serif'}}>
+      {flash&&<div style={{background:'#166534',border:`1px solid ${C.green}`,borderRadius:8,
+        padding:'10px 14px',marginBottom:10,color:'#4ade80',fontSize:13,textAlign:'center'}}>{flash}</div>}
+      <div style={card({borderColor:C.bBlue})}>
+        <div style={{color:C.mid,fontSize:13,fontWeight:700,marginBottom:12}}>📝 Log a Visit</div>
+        <div style={{marginBottom:8,position:'relative'}}>
+          <input style={{...inp}} placeholder="Search restaurant..."
+            value={selected?selected.name:search}
+            onChange={e=>{setSearch(e.target.value);setSelected(null);}} />
+          {selected&&<button onClick={()=>{setSelected(null);setSearch('');}}
+            style={{position:'absolute',right:10,top:'50%',transform:'translateY(-50%)',
+              background:'none',border:'none',color:C.muted,cursor:'pointer',fontSize:16}}>✕</button>}
+          {showDrop&&dropList.length>0&&(
+            <div style={{position:'absolute',left:0,right:0,zIndex:200,background:'#0d1827',
+              border:`1px solid ${C.bBlue}`,borderRadius:8,marginTop:3,maxHeight:220,overflowY:'auto'}}>
+              {dropList.map(r=>(
+                <div key={r.id} onClick={()=>{setSelected(r);setSearch('');}}
+                  style={{padding:'10px 14px',cursor:'pointer',borderBottom:`1px solid #0f172a`,color:C.text,fontSize:14}}
+                  onMouseOver={e=>e.currentTarget.style.background=C.border}
+                  onMouseOut={e=>e.currentTarget.style.background='transparent'}>
+                  {r.name} <span style={{color:C.muted,fontSize:11}}>· {CAT_LABELS[r.category]}</span>
+                </div>
+              ))}
+            </div>
+          )}
+        </div>
+        <input type="date" style={{...inp,marginBottom:8}} value={date} onChange={e=>setDate(e.target.value)} />
+        <input style={{...inp,marginBottom:10}} placeholder="Notes (optional)" value={notes} onChange={e=>setNotes(e.target.value)} />
+        {/* Star rating picker */}
+        <div style={{display:'flex',alignItems:'center',gap:10,marginBottom:14,padding:'8px 12px',
+          background:'#0a0f1a',borderRadius:8,border:`1px solid ${C.border}`}}>
+          <span style={{color:C.muted,fontSize:12}}>Rating:</span>
+          <StarRating rating={rating} onChange={setRating} size={22}/>
+          {rating>0&&<span style={{color:'#fbbf24',fontSize:12}}>{rating}/5</span>}
+          {rating===0&&<span style={{color:'#334155',fontSize:11}}>tap to rate</span>}
+        </div>
+        <button style={{...btn(selected?'#1d4ed8':'#1e293b',selected?'#fff':C.muted),width:'100%'}}
+          onClick={save} disabled={!selected}>Save Visit</button>
+      </div>
+      <div style={{color:C.muted,fontSize:11,margin:'14px 0 6px 4px'}}>HISTORY ({recent.length})</div>
+      {recent.length===0&&<div style={{textAlign:'center',padding:30,color:'#334155',fontSize:13}}>No visits yet</div>}
+      {recent.map(v=>{
+        const r=restaurants.find(x=>x.id===v.restaurant_id);
+        const vRating=v.rating&&parseInt(v.rating)>0?parseInt(v.rating):0;
+        return (
+          <div key={v.id} style={card({gap:8})}>
+            <div style={{display:'flex',alignItems:'flex-start',justifyContent:'space-between',gap:8}}>
+              <div style={{flex:1}}>
+                <div style={{color:C.text,fontSize:13,fontWeight:700,marginBottom:2}}>{v.restaurant_name}</div>
+                <div style={{color:C.muted,fontSize:11}}>{v.date}{v.notes?` · ${v.notes}`:''}{r?<span style={{color:'#334155'}}> · {CAT_LABELS[r.category]}</span>:''}</div>
+              </div>
+              <button onClick={()=>{if(window.confirm('Delete this visit?'))onDeleteVisit(v.id);}}
+                style={{background:'none',border:'none',color:'#7f1d1d',cursor:'pointer',fontSize:18,padding:4,flexShrink:0}}>✕</button>
+            </div>
+            {/* Inline star rating editor */}
+            <div style={{display:'flex',alignItems:'center',gap:8,marginTop:4}}>
+              <StarRating rating={vRating} onChange={newR=>updateVisitRating(v,newR)} size={18}/>
+              {vRating>0
+                ? <span style={{color:'#a16207',fontSize:11}}>{vRating}/5</span>
+                : <span style={{color:'#334155',fontSize:11}}>tap to rate</span>}
+            </div>
+          </div>
+        );
+      })}
+    </div>
+  );
+}
+
+// ══════════════════════════════════════════════
+// GROUP FORM (inline creation/edit)
+// ══════════════════════════════════════════════
+function GroupForm({ restaurants, group, onSave, onCancel }) {
+  const [name, setName] = React.useState(group?.name||'');
+  const [selIds, setSelIds] = React.useState(group?getGroupIds(group):[]);
+  const [freq, setFreq] = React.useState(parseInt(group?.frequency_days||30));
+  const [search, setSearch] = React.useState('');
+
+  const active = restaurants.filter(r=>r.active==='true'||r.active===true);
+  const shown = active.filter(r=>!search||r.name.toLowerCase().includes(search.toLowerCase()));
+
+  function toggle(id) { setSelIds(s=>s.includes(id)?s.filter(x=>x!==id):[...s,id]); }
+
+  function save() {
+    if(!name.trim()||selIds.length<2) return;
+    onSave({ id:group?.id||('grp_'+Date.now()), name:name.trim(), restaurant_ids:selIds, frequency_days:freq });
+  }
+
+  return (
+    <div style={card({borderColor:C.bBlue})}>
+      <div style={{color:C.mid,fontSize:13,fontWeight:700,marginBottom:10}}>
+        {group?'Edit Group':'New Restaurant Group'}
+      </div>
+      <input style={{...inp,marginBottom:8}} placeholder="Group name (e.g. Burger Places)"
+        value={name} onChange={e=>setName(e.target.value)} />
+
+      <div style={{color:C.muted,fontSize:11,marginBottom:6}}>
+        Select 2+ restaurants — visiting any ONE locks out the whole group:
+      </div>
+      <input style={{...inp,fontSize:12,padding:'6px 10px',marginBottom:6}}
+        placeholder="Search restaurants..." value={search} onChange={e=>setSearch(e.target.value)} />
+      <div style={{maxHeight:200,overflowY:'auto',border:`1px solid ${C.border}`,borderRadius:8,marginBottom:10}}>
+        {shown.map(r=>{
+          const on=selIds.includes(r.id);
+          return (
+            <div key={r.id} onClick={()=>toggle(r.id)}
+              style={{display:'flex',alignItems:'center',gap:10,padding:'9px 12px',cursor:'pointer',
+                borderBottom:`1px solid #0a0f1a`,background:on?'#0d1827':'transparent'}}>
+              <div style={{width:18,height:18,borderRadius:4,border:`2px solid ${on?C.blue:'#334155'}`,
+                background:on?'#1d4ed8':'transparent',display:'flex',alignItems:'center',
+                justifyContent:'center',color:'#fff',fontSize:11,flexShrink:0}}>{on?'✓':''}</div>
+              <div>
+                <div style={{color:on?C.text:'#64748b',fontSize:13}}>{r.name}</div>
+                <div style={{color:'#334155',fontSize:10}}>{CAT_LABELS[r.category]}</div>
+              </div>
+            </div>
+          );
+        })}
+      </div>
+
+      {selIds.length>0&&(
+        <div style={{color:C.cyan,fontSize:11,marginBottom:8}}>
+          {selIds.length} selected: {selIds.map(id=>{const r=restaurants.find(x=>x.id===id);return r?.name;}).filter(Boolean).join(', ')}
+        </div>
+      )}
+
+      <div style={{color:C.muted,fontSize:11,marginBottom:6}}>Group frequency (shared limit):</div>
+      <div style={{display:'flex',flexWrap:'wrap',gap:6,marginBottom:12}}>
+        {[[7,'Every week'],[14,'Every 2 wks'],[30,'Once/month']].map(([d,l])=>(
+          <button key={d} style={pill(freq===d)} onClick={()=>setFreq(d)}>{l}</button>
+        ))}
+        <button style={pill(![7,14,30].includes(freq))} onClick={()=>{
+          const d=parseInt(window.prompt('Minimum days between group visits:'));
+          if(d>0)setFreq(d);
+        }}>Custom{![7,14,30].includes(freq)?` (${freq}d)`:''}</button>
+      </div>
+
+      <div style={{display:'flex',gap:8}}>
+        <button style={{...btn('#1e293b',C.mid),flex:1}} onClick={onCancel}>Cancel</button>
+        <button style={{...btn('#1d4ed8','#fff'),flex:2,opacity:(name.trim()&&selIds.length>=2)?1:0.4}}
+          onClick={save} disabled={!name.trim()||selIds.length<2}>
+          {group?'Update Group':'Save Group'}
+        </button>
+      </div>
+    </div>
+  );
+}
+
+// ══════════════════════════════════════════════
+// SETTINGS TAB
+// ══════════════════════════════════════════════
+function SettingsTab({ zip, stateCode, restaurants, groups, onUpdateR, onAddR, onDeleteR, onAddGroup, onUpdateGroup, onDeleteGroup, onSync, onRestore, syncStatus }) {
+  const [section, setSection] = React.useState('restaurants'); // 'restaurants'|'groups'|'add'
+  const [catFilter, setCatFilter] = React.useState('all');
+  const [editingFreqId, setEditingFreqId] = React.useState(null);
+  const [editingTagId, setEditingTagId] = React.useState(null);
+  const [editingGroup, setEditingGroup] = React.useState(null); // null|'new'|groupObj
+  // Add restaurant section
+  const [showAddFrom, setShowAddFrom] = React.useState(''); // ''|'db'|'custom'|'places'
+  const [dbSearch, setDbSearch] = React.useState('');
+  const [newName, setNewName] = React.useState('');
+  const [newCat, setNewCat] = React.useState('fast_food');
+  const [newFreq, setNewFreq] = React.useState(30);
+  // Google Places
+  const [placesKey, setPlacesKey] = React.useState(loadLocal().placesKey||'');
+  const [placesQuery, setPlacesQuery] = React.useState('');
+  const [placesResults, setPlacesResults] = React.useState([]);
+  const [placesLoading, setPlacesLoading] = React.useState(false);
+  const [placesErr, setPlacesErr] = React.useState('');
+  // Place → add picker
+  const [addingPlace, setAddingPlace] = React.useState(null); // place object being configured
+  const [addPlaceCat, setAddPlaceCat] = React.useState('casual');
+  const [addPlaceFreq, setAddPlaceFreq] = React.useState(30);
+  // Logo fetcher (batch fix missing logos)
+  const [showLf, setShowLf] = React.useState(false);
+  const [lfQueue, setLfQueue] = React.useState([]);
+  const [lfIdx, setLfIdx] = React.useState(0);
+  const [lfResult, setLfResult] = React.useState(null);
+  const [lfLoading, setLfLoading] = React.useState(false);
+  const [lfDone, setLfDone] = React.useState(0);
+  const lfQueueRef = React.useRef([]);
+  // Backend URL (editable from Settings)
+  const [backendInput, setBackendInput] = React.useState(loadLocal().backendUrl || BACKEND || '');
+  const [backendSaved, setBackendSaved] = React.useState(false);
+
+  function saveBackendUrl() {
+    const url = backendInput.trim();
+    saveLocal({...loadLocal(), backendUrl: url});
+    setBackendSaved(true); setTimeout(()=>setBackendSaved(false), 2000);
+  }
+
+  const trackedIds = new Set(restaurants.map(r=>r.id));
+  const untracked = getAvailableForState(stateCode).filter(r=>!trackedIds.has(r.id));
+  const dbFiltered = untracked.filter(r=>!dbSearch||r.name.toLowerCase().includes(dbSearch.toLowerCase()));
+  const trackedFiltered = catFilter==='all'?restaurants:restaurants.filter(r=>r.category===catFilter);
+
+  async function doPlacesSearch() {
+    if(!placesQuery.trim()||!placesKey.trim()) return;
+    setPlacesLoading(true); setPlacesErr(''); setPlacesResults([]); setAddingPlace(null);
+    try {
+      saveLocal({...loadLocal(), placesKey});
+      const results = await fetchPlacesSearch(placesQuery.trim(), zip, placesKey.trim());
+      setPlacesResults(results);
+      if(results.length===0) setPlacesErr('No results found. Try a different search term.');
+    } catch(e) {
+      setPlacesErr('Error: ' + e.message);
+    }
+    setPlacesLoading(false);
+  }
+
+  function openAddPicker(p) {
+    const cat = inferPlaceCat(p.types);
+    setAddingPlace(p); setAddPlaceCat(cat); setAddPlaceFreq(30);
+  }
+
+  function confirmAddPlace() {
+    if(!addingPlace) return;
+    const id = 'places_' + (addingPlace.id || Date.now());
+    const photo = addingPlace.photos?.[0]?.name || '';
+    onAddR({ id, name: addingPlace.displayName?.text || addingPlace.id, category: addPlaceCat,
+      frequency_days: String(addPlaceFreq), tags:'', active:'true', custom:'true', photo });
+    setPlacesResults(prev => prev.filter(x => x.id !== addingPlace.id));
+    setAddingPlace(null);
+  }
+
+  // ── Logo Fetcher ──
+  async function startLogoFetch() {
+    if(!placesKey.trim()){
+      alert('Enter your Google Maps API key first (open Search Google Places to paste it).');
+      return;
+    }
+    const missing = restaurants.filter(r=>!RESTAURANT_LOGOS[r.id]&&!r.photo);
+    if(missing.length===0){ alert('All restaurants already have logos!'); return; }
+    lfQueueRef.current = missing;
+    setLfQueue(missing); setLfIdx(0); setLfDone(0); setLfResult(null); setShowLf(true);
+    await lfFetch(missing, 0);
+  }
+
+  async function lfFetch(queue, idx) {
+    if(idx>=queue.length) return;
+    setLfLoading(true); setLfResult(null);
+    try {
+      const results = await fetchPlacesSearch(queue[idx].name, zip, placesKey.trim());
+      // Prefer results that actually have photos; fall back to first result
+      const match = results.find(p=>p.photos?.length>0) || results[0] || null;
+      setLfResult(match);
+    } catch(e) { setLfResult(null); }
+    setLfLoading(false);
+  }
+
+  function lfAccept() {
+    const photo = lfResult?.photos?.[0]?.name || '';
+    if(photo) {
+      const r = lfQueueRef.current[lfIdx];
+      onUpdateR({...r, photo});
+      setLfDone(d=>d+1);
+    }
+    lfAdvance();
+  }
+
+  function lfSkip() { lfAdvance(); }
+
+  function lfAdvance() {
+    const next = lfIdx+1;
+    setLfIdx(next); setLfResult(null);
+    if(next < lfQueueRef.current.length) lfFetch(lfQueueRef.current, next);
+  }
+
+  function addCustom() {
+    if(!newName.trim()) return;
+    onAddR({ id:'custom_'+Date.now(), name:newName.trim(), category:newCat, frequency_days:String(newFreq), tags:'', active:'true', custom:'true' });
+    setNewName(''); setNewCat('fast_food'); setNewFreq(30); setShowAddFrom('');
+  }
+
+  const secBtn = (k,l) => (
+    <button key={k} onClick={()=>setSection(k)} style={{
+      flex:1,padding:'9px 4px',background:'none',border:'none',
+      borderBottom:`2px solid ${section===k?C.blue:'transparent'}`,
+      color:section===k?'#93c5fd':C.muted,fontSize:12,cursor:'pointer',fontFamily:'Georgia,serif',fontWeight:section===k?700:400
+    }}>{l}</button>
+  );
+
+  return (
+    <div style={{paddingBottom:80,fontFamily:'Georgia,serif'}}>
+      {/* Header card */}
+      <div style={{background:C.bar,borderBottom:`1px solid ${C.border}`,padding:'10px 14px'}}>
+        <div style={{display:'flex',alignItems:'center',justifyContent:'space-between'}}>
+          <div style={{display:'flex',alignItems:'center',gap:10}}>
+            <span style={{fontSize:20}}>📍</span>
+            <div>
+              <div style={{color:C.text,fontSize:14,fontWeight:700}}>ZIP {zip} · {stateCode}</div>
+              <div style={{color:C.muted,fontSize:11}}>{restaurants.length} restaurants · {groups.length} groups</div>
+            </div>
+          </div>
+          <div style={{display:'flex',alignItems:'center',gap:6}}>
+            <div style={{color: syncStatus.includes('⚠')?C.orange:syncStatus.includes('✓')?C.green:C.muted, fontSize:10, textAlign:'right', maxWidth:110}}>{syncStatus}</div>
+            <button style={{...btn('#1e293b',C.mid,true)}} onClick={onSync}>☁ Push</button>
+            <button style={{...btn('#1e293b','#7dd3fc',true)}} onClick={onRestore} title="Pull all data from Google Sheets to this device">↓ Pull</button>
+          </div>
+        </div>
+        {/* Backend URL config */}
+        <div style={{marginTop:10,paddingTop:10,borderTop:`1px solid ${C.border}`}}>
+          <div style={{color:C.muted,fontSize:11,marginBottom:5}}>Apps Script URL <span style={{color:'#334155'}}>(paste your /exec URL to enable sync)</span></div>
+          <div style={{display:'flex',gap:6}}>
+            <input style={{...inp,flex:1,fontSize:11,padding:'6px 10px'}}
+              placeholder="https://script.google.com/macros/s/.../exec"
+              value={backendInput} onChange={e=>setBackendInput(e.target.value)} />
+            <button style={{...btn(backendSaved?'#166534':'#1e3a5f',backendSaved?'#4ade80':'#93c5fd',true), whiteSpace:'nowrap'}}
+              onClick={saveBackendUrl}>{backendSaved?'✓ Saved':'Save'}</button>
+            {backendInput.includes('script.google.com')&&(
+              <a href={backendInput+'?action=get_all&callback=test'} target="_blank" rel="noreferrer"
+                style={{...btn('#0f172a','#94a3b8',true),textDecoration:'none',whiteSpace:'nowrap',display:'flex',alignItems:'center'}}>Test ↗</a>
+            )}
+          </div>
+          <div style={{color:'#334155',fontSize:10,marginTop:4}}>
+            ⚠ Sync requires Apps Script deployed as <strong style={{color:C.muted}}>Execute as: Me</strong> + <strong style={{color:C.muted}}>Who has access: Anyone</strong> (not "with Google account"). Use "Test ↗" to verify — you should see JSON, not a login page.
+          </div>
+        </div>
+        {/* Section tabs */}
+        <div style={{display:'flex',marginTop:10,borderTop:`1px solid ${C.border}`,paddingTop:8}}>
+          {secBtn('restaurants','🍴 Restaurants')}
+          {secBtn('groups','🔗 Groups')}
+          {secBtn('add','+ Add')}
+        </div>
+      </div>
+
+      <div style={{padding:'10px 12px'}}>
+
+        {/* ── LOGO FETCHER PANEL (shown when active) ── */}
+        {showLf&&(()=>{
+          const total = lfQueue.length;
+          const current = lfQueueRef.current[lfIdx];
+          const done = lfIdx >= total;
+          return (
+            <div style={card({borderColor:C.blue,marginBottom:12})}>
+              <div style={{display:'flex',alignItems:'center',justifyContent:'space-between',marginBottom:10}}>
+                <div style={{color:C.mid,fontSize:13,fontWeight:700}}>🖼 Fetch Missing Logos</div>
+                <button onClick={()=>setShowLf(false)}
+                  style={{background:'none',border:'none',color:C.muted,cursor:'pointer',fontSize:16}}>✕</button>
+              </div>
+
+              {done ? (
+                <div style={{textAlign:'center',padding:'12px 0',color:C.green,fontSize:13}}>
+                  ✓ Done! {lfDone} logo{lfDone!==1?'s':''} updated out of {total} checked.
+                </div>
+              ) : lfLoading ? (
+                <div style={{textAlign:'center',padding:'14px 0',color:C.muted,fontSize:13}}>
+                  <div style={{marginBottom:6}}>Searching Google Maps…</div>
+                  <div style={{color:'#334155',fontSize:11}}>"{current?.name}"</div>
+                </div>
+              ) : lfResult ? (
+                <>
+                  <div style={{color:C.muted,fontSize:11,marginBottom:8}}>
+                    Best match for <strong style={{color:C.text}}>"{current?.name}"</strong>:
+                  </div>
+                  <div style={{display:'flex',gap:12,alignItems:'center',
+                    background:'#0a0f1a',borderRadius:10,padding:'10px 12px',marginBottom:12}}>
+                    {/* Photo preview */}
+                    {lfResult.photos?.[0] ? (
+                      <img
+                        src={`https://places.googleapis.com/v1/${lfResult.photos[0].name}/media?maxWidthPx=100&key=${placesKey.trim()}`}
+                        style={{width:60,height:60,borderRadius:8,objectFit:'cover',flexShrink:0,background:'#1e293b'}}
+                      />
+                    ) : (
+                      <div style={{width:60,height:60,borderRadius:8,background:'#1e293b',display:'flex',
+                        alignItems:'center',justifyContent:'center',color:C.muted,fontSize:22,flexShrink:0}}>📷</div>
+                    )}
+                    <div style={{flex:1,minWidth:0}}>
+                      <div style={{color:C.text,fontSize:13,fontWeight:700}}>{lfResult.displayName?.text}</div>
+                      {lfResult.formattedAddress&&(
+                        <div style={{color:C.muted,fontSize:11,marginTop:2}}>
+                          {lfResult.formattedAddress.split(',').slice(0,2).join(',')}
+                        </div>
+                      )}
+                      {lfResult.rating&&(
+                        <div style={{color:'#a16207',fontSize:11,marginTop:2}}>
+                          ★ {lfResult.rating.toFixed(1)}{lfResult.userRatingCount?` (${lfResult.userRatingCount.toLocaleString()})`:''} on Google
+                        </div>
+                      )}
+                      {!lfResult.photos?.length&&(
+                        <div style={{color:C.orange,fontSize:11,marginTop:2}}>⚠ No photo available</div>
+                      )}
+                    </div>
+                  </div>
+                  <div style={{display:'flex',gap:8,marginBottom:8}}>
+                    <button onClick={lfAccept}
+                      disabled={!lfResult.photos?.length}
+                      style={{...btn('#166534','#4ade80'),flex:1,opacity:lfResult.photos?.length?1:0.4}}>
+                      ✓ Use this logo
+                    </button>
+                    <button onClick={lfSkip}
+                      style={{...btn('#1e293b',C.mid),flex:1}}>
+                      → Skip
+                    </button>
+                  </div>
+                  <div style={{color:'#334155',fontSize:10,textAlign:'center'}}>
+                    {lfIdx+1} of {total} · {lfDone} saved so far
+                  </div>
+                </>
+              ) : (
+                <div style={{textAlign:'center',padding:'10px 0'}}>
+                  <div style={{color:C.orange,fontSize:12,marginBottom:8}}>
+                    No match found for "{current?.name}"
+                  </div>
+                  <button onClick={lfSkip} style={{...btn('#1e293b',C.cyan,true)}}>Skip →</button>
+                </div>
+              )}
+            </div>
+          );
+        })()}
+
+        {/* ── RESTAURANTS SECTION ── */}
+        {section==='restaurants'&&(
+          <>
+            {/* Fetch logos button */}
+            {(()=>{
+              const missing = restaurants.filter(r=>!RESTAURANT_LOGOS[r.id]&&!r.photo);
+              return missing.length>0&&!showLf&&(
+                <button onClick={startLogoFetch}
+                  style={{...btn('#1e3a5f','#93c5fd'),width:'100%',marginBottom:10,textAlign:'left'}}>
+                  🖼 Fetch missing logos ({missing.length} restaurants without a logo)
+                </button>
+              );
+            })()}
+            <div style={{display:'flex',gap:6,overflowX:'auto',marginBottom:10,paddingBottom:2}}>
+              {[['all','All'],['fast_food','🍔'],['casual','🍴'],['sit_down','🍷']].map(([k,l])=>(
+                <button key={k} style={pill(catFilter===k)} onClick={()=>setCatFilter(k)}>{l} {k==='all'?'':''}</button>
+              ))}
+            </div>
+            {trackedFiltered.map(r=>{
+              const active=r.active==='true'||r.active===true;
+              const custom=r.custom==='true'||r.custom===true;
+              const editingFreq=editingFreqId===r.id;
+              const editingTag=editingTagId===r.id;
+              const freq=parseInt(r.frequency_days||30);
+              const myGroups=groups.filter(g=>getGroupIds(g).includes(r.id));
+              return (
+                <div key={r.id} style={card({borderColor:active?C.bBlue:C.border})}>
+                  <div style={{display:'flex',alignItems:'center',gap:10}}>
+                    <div onClick={()=>onUpdateR({...r,active:String(!active)})} style={{
+                      width:22,height:22,borderRadius:5,flexShrink:0,cursor:'pointer',
+                      border:`2px solid ${active?C.blue:'#334155'}`,background:active?'#1d4ed8':'transparent',
+                      display:'flex',alignItems:'center',justifyContent:'center',color:'#fff',fontSize:12
+                    }}>{active?'✓':''}</div>
+                    <div style={{flex:1}}>
+                      <div style={{color:active?C.text:'#475569',fontSize:13,fontWeight:700}}>
+                        {r.name}
+                        {custom&&<span style={{color:C.orange,fontSize:9,marginLeft:5}}>CUSTOM</span>}
+                      </div>
+                      <div style={{color:C.muted,fontSize:11}}>{CAT_LABELS[r.category]}</div>
+                      {myGroups.length>0&&<div style={{color:'#7c3aed',fontSize:10,marginTop:2}}>
+                        🔗 {myGroups.map(g=>g.name).join(', ')}
+                      </div>}
+                    </div>
+                    <button onClick={()=>setEditingFreqId(editingFreq?null:r.id)}
+                      style={{...btn('#1e293b',C.mid,true)}}>{freq}d</button>
+                    <button onClick={()=>setEditingTagId(editingTag?null:r.id)}
+                      style={{...btn('#1e293b',C.mid,true)}}>🏷</button>
+                    {custom&&<button onClick={()=>{if(window.confirm(`Remove ${r.name}?`))onDeleteR(r.id);}}
+                      style={{background:'none',border:'none',color:'#7f1d1d',cursor:'pointer',fontSize:16,padding:2}}>✕</button>}
+                  </div>
+                  {editingTag&&(
+                    <div style={{marginTop:10,paddingTop:10,borderTop:`1px solid ${C.border}`}}>
+                      <div style={{color:C.muted,fontSize:11,marginBottom:6}}>Food type tags:</div>
+                      <TagChips tags={r.tags||''} editable={true} onChange={tags=>onUpdateR({...r,tags})} />
+                    </div>
+                  )}
+                  {editingFreq&&(
+                    <div style={{marginTop:10,paddingTop:10,borderTop:`1px solid ${C.border}`}}>
+                      <div style={{color:C.muted,fontSize:11,marginBottom:6}}>Change frequency:</div>
+                      <div style={{display:'flex',flexWrap:'wrap',gap:6}}>
+                        {[[7,'7d'],[14,'14d'],[30,'30d']].map(([d,l])=>(
+                          <button key={d} style={pill(freq===d)} onClick={()=>{onUpdateR({...r,frequency_days:String(d)});setEditingFreqId(null);}}>{l}</button>
+                        ))}
+                        <button style={pill(![7,14,30].includes(freq))} onClick={()=>{
+                          const d=parseInt(window.prompt('Days between visits:'));
+                          if(d>0){onUpdateR({...r,frequency_days:String(d)});setEditingFreqId(null);}
+                        }}>Custom{![7,14,30].includes(freq)?` (${freq}d)`:''}</button>
+                      </div>
+                    </div>
+                  )}
+                </div>
+              );
+            })}
+          </>
+        )}
+
+        {/* ── GROUPS SECTION ── */}
+        {section==='groups'&&(
+          <>
+            {editingGroup===null&&(
+              <button style={{...btn('#1e3a5f','#93c5fd'),width:'100%',marginBottom:12}}
+                onClick={()=>setEditingGroup('new')}>+ Create New Group</button>
+            )}
+            {(editingGroup==='new'||typeof editingGroup==='object')&&editingGroup&&(
+              <GroupForm
+                restaurants={restaurants}
+                group={editingGroup==='new'?null:editingGroup}
+                onSave={g=>{
+                  if(editingGroup==='new')onAddGroup(g);
+                  else onUpdateGroup(g);
+                  setEditingGroup(null);
+                }}
+                onCancel={()=>setEditingGroup(null)}
+              />
+            )}
+            {groups.length===0&&editingGroup===null&&(
+              <div style={{textAlign:'center',padding:40,color:C.muted}}>
+                <div style={{fontSize:28,marginBottom:8}}>🔗</div>
+                <div>No groups yet.</div>
+                <div style={{fontSize:12,marginTop:4}}>Groups let you share a visit limit across multiple restaurants — e.g. "Burger Places: once a month total".</div>
+              </div>
+            )}
+            {groups.filter(()=>editingGroup===null||typeof editingGroup==='object').map(g=>{
+              const ids=getGroupIds(g);
+              const members=ids.map(id=>restaurants.find(r=>r.id===id)).filter(Boolean);
+              return (
+                <div key={g.id} style={card({borderColor:'#581c87'})}>
+                  <div style={{display:'flex',alignItems:'center',justifyContent:'space-between',marginBottom:6}}>
+                    <div>
+                      <div style={{color:'#c4b5fd',fontSize:14,fontWeight:700}}>🔗 {g.name}</div>
+                      <div style={{color:C.muted,fontSize:11}}>Every {g.frequency_days} days · {ids.length} restaurants</div>
+                    </div>
+                    <div style={{display:'flex',gap:6}}>
+                      <button style={{...btn('#1e293b',C.mid,true)}} onClick={()=>setEditingGroup(g)}>Edit</button>
+                      <button style={{...btn('#1e293b',C.red,true)}}
+                        onClick={()=>{if(window.confirm(`Delete group "${g.name}"?`))onDeleteGroup(g.id);}}>✕</button>
+                    </div>
+                  </div>
+                  <div style={{display:'flex',flexWrap:'wrap',gap:4}}>
+                    {members.map(r=>(
+                      <span key={r.id} style={{background:'#1e293b',borderRadius:10,padding:'2px 8px',
+                        fontSize:11,color:C.mid}}>{r.name}</span>
+                    ))}
+                  </div>
+                </div>
+              );
+            })}
+          </>
+        )}
+
+        {/* ── ADD SECTION ── */}
+        {section==='add'&&(
+          <>
+            <div style={{display:'flex',flexDirection:'column',gap:8,marginBottom:12}}>
+              {[['db','📋 Add from Chain List'],['places','🔍 Search Google Places'],['custom','✏️ Add Custom Restaurant']].map(([k,l])=>(
+                <button key={k} style={{...btn(showAddFrom===k?C.bBlue:'#1e293b',showAddFrom===k?'#93c5fd':C.mid),textAlign:'left'}}
+                  onClick={()=>setShowAddFrom(showAddFrom===k?'':k)}>{l}</button>
+              ))}
+            </div>
+
+            {/* From chain database */}
+            {showAddFrom==='db'&&(
+              <div style={card({borderColor:C.bBlue})}>
+                <div style={{color:C.mid,fontSize:13,fontWeight:700,marginBottom:8}}>Add from Chain Database</div>
+                <input style={{...inp,marginBottom:8,fontSize:13,padding:'7px 12px'}}
+                  placeholder="Search chains..." value={dbSearch} onChange={e=>setDbSearch(e.target.value)} />
+                {dbFiltered.slice(0,12).map(r=>(
+                  <div key={r.id} style={{display:'flex',alignItems:'center',justifyContent:'space-between',padding:'8px 0',borderBottom:`1px solid #0f172a`}}>
+                    <div>
+                      <div style={{color:C.text,fontSize:13}}>{r.name}</div>
+                      <div style={{color:C.muted,fontSize:10}}>{CAT_LABELS[r.category]}{FOOD_TAGS[r.id]?' · '+FOOD_TAGS[r.id].replace(/,/g,', '):''}</div>
+                    </div>
+                    <button style={{...btn(C.bBlue,'#93c5fd',true)}}
+                      onClick={()=>onAddR({...r,frequency_days:'30',tags:FOOD_TAGS[r.id]||'',active:'true',custom:'false'})}>Add</button>
+                  </div>
+                ))}
+                {dbFiltered.length===0&&<div style={{color:C.muted,fontSize:12,textAlign:'center',padding:8}}>All available chains already added</div>}
+              </div>
+            )}
+
+            {/* Google Places search */}
+            {showAddFrom==='places'&&(
+              <div style={card({borderColor:C.bBlue})}>
+                <div style={{color:C.mid,fontSize:13,fontWeight:700,marginBottom:4}}>🔍 Search Google Places</div>
+                <div style={{color:C.muted,fontSize:11,marginBottom:6}}>
+                  Search any restaurant, cuisine, or food type near {zip}.
+                </div>
+                {/* API key requirements callout */}
+                <div style={{background:'#0a0f1a',border:`1px solid ${C.border}`,borderRadius:8,
+                  padding:'8px 12px',marginBottom:10,fontSize:11,color:'#64748b',lineHeight:1.6}}>
+                  <strong style={{color:C.muted}}>Required Google Cloud setup:</strong> enable{' '}
+                  <strong style={{color:'#93c5fd'}}>Places API (New)</strong> on your key.
+                  Key restrictions → HTTP referrers: add <code style={{color:'#fbbf24'}}>your-github-username.github.io/*</code>
+                  {' '}<a href="https://console.cloud.google.com/apis/library/places-backend.googleapis.com"
+                    target="_blank" style={{color:C.cyan}}>Enable it →</a>
+                </div>
+                <input style={{...inp,marginBottom:6,fontSize:13}} placeholder="Google Maps / Places API key"
+                  value={placesKey} onChange={e=>setPlacesKey(e.target.value)} type="password" />
+                <div style={{display:'flex',gap:6,marginBottom:8}}>
+                  <input style={{...inp,flex:1,fontSize:13}} placeholder='restaurant name, cuisine, or food type'
+                    value={placesQuery} onChange={e=>setPlacesQuery(e.target.value)}
+                    onKeyDown={e=>e.key==='Enter'&&doPlacesSearch()} />
+                  <button style={{...btn('#1d4ed8','#fff',true),whiteSpace:'nowrap',
+                    opacity:(!placesKey||!placesQuery||placesLoading)?0.5:1}}
+                    onClick={doPlacesSearch} disabled={!placesKey||!placesQuery||placesLoading}>
+                    {placesLoading?'Searching…':'Search'}
+                  </button>
+                </div>
+                {placesErr&&(
+                  <div style={{background:'#1c0a0a',border:`1px solid #7f1d1d`,borderRadius:8,
+                    padding:'8px 12px',marginBottom:8,color:C.red,fontSize:12,lineHeight:1.5}}>
+                    ⚠ {placesErr}
+                    {placesErr.includes('PERMISSION_DENIED')||placesErr.includes('403')
+                      ? <div style={{marginTop:4,color:'#94a3b8'}}>→ Make sure <strong>Places API (New)</strong> is enabled and the key has no domain restrictions that block this site.</div>
+                      : placesErr.includes('INVALID_ARGUMENT')||placesErr.includes('400')
+                      ? <div style={{marginTop:4,color:'#94a3b8'}}>→ Check the API key is correct and try again.</div>
+                      : null}
+                  </div>
+                )}
+                {/* Results */}
+                {placesResults.map(p=>{
+                  const name = p.displayName?.text || p.id;
+                  const alreadyAdded = trackedIds.has('places_'+p.id) ||
+                    restaurants.some(r=>r.name.toLowerCase()===name.toLowerCase());
+                  const isExpanded = addingPlace?.id === p.id;
+                  const addr = p.formattedAddress?.split(',').slice(0,2).join(',');
+                  return (
+                    <div key={p.id} style={{borderBottom:`1px solid #0f172a`,paddingBottom:8,marginBottom:8}}>
+                      {/* Result row */}
+                      <div style={{display:'flex',alignItems:'center',justifyContent:'space-between',gap:8}}>
+                        <div style={{flex:1,minWidth:0}}>
+                          <div style={{color:C.text,fontSize:13,fontWeight:700}}>{name}</div>
+                          {addr&&<div style={{color:C.muted,fontSize:11,marginTop:1}}>{addr}</div>}
+                          {p.rating&&<div style={{color:'#a16207',fontSize:11,marginTop:1}}>
+                            ★ {p.rating.toFixed(1)}{p.userRatingCount?` (${p.userRatingCount.toLocaleString()})`:''} on Google
+                          </div>}
+                          <a href={mapsUrl(name, zip)} target="_blank" rel="noreferrer"
+                            style={{color:C.cyan,fontSize:11,textDecoration:'none'}}>📍 View on Maps</a>
+                        </div>
+                        {alreadyAdded
+                          ? <span style={{color:C.green,fontSize:11,flexShrink:0}}>✓ In list</span>
+                          : <button style={{...btn(isExpanded?'#1d4ed8':C.bBlue,isExpanded?'#fff':'#93c5fd',true),flexShrink:0}}
+                              onClick={()=>isExpanded?setAddingPlace(null):openAddPicker(p)}>
+                              {isExpanded?'Cancel':'+ Add'}
+                            </button>}
+                      </div>
+                      {/* Inline add picker — expands when "+ Add" clicked */}
+                      {isExpanded&&!alreadyAdded&&(
+                        <div style={{marginTop:10,padding:'12px',background:'#0a0f1a',
+                          border:`1px solid ${C.bBlue}`,borderRadius:10}}>
+                          <div style={{color:C.mid,fontSize:11,fontWeight:700,marginBottom:8}}>Configure before adding:</div>
+                          {/* Category */}
+                          <div style={{marginBottom:10}}>
+                            <div style={{color:C.muted,fontSize:11,marginBottom:5}}>Category</div>
+                            <div style={{display:'flex',gap:6,flexWrap:'wrap'}}>
+                              {[['fast_food','🍔 Fast Food'],['casual','🍴 Casual'],['sit_down','🍷 Sit-Down']].map(([k,l])=>(
+                                <button key={k} style={pill(addPlaceCat===k)} onClick={()=>setAddPlaceCat(k)}>{l}</button>
+                              ))}
+                            </div>
+                          </div>
+                          {/* Frequency */}
+                          <div style={{marginBottom:12}}>
+                            <div style={{color:C.muted,fontSize:11,marginBottom:5}}>How often?</div>
+                            <div style={{display:'flex',gap:6,flexWrap:'wrap'}}>
+                              {[[7,'Weekly'],[14,'Biweekly'],[30,'Monthly']].map(([d,l])=>(
+                                <button key={d} style={pill(addPlaceFreq===d)} onClick={()=>setAddPlaceFreq(d)}>{l}</button>
+                              ))}
+                              <button style={pill(![7,14,30].includes(addPlaceFreq))} onClick={()=>{
+                                const d=parseInt(window.prompt('Minimum days between visits:'));
+                                if(d>0)setAddPlaceFreq(d);
+                              }}>Custom{![7,14,30].includes(addPlaceFreq)?` (${addPlaceFreq}d)`:''}</button>
+                            </div>
+                          </div>
+                          <button style={{...btn('#1d4ed8','#fff'),width:'100%'}} onClick={confirmAddPlace}>
+                            ✓ Add {name} to my list
+                          </button>
+                        </div>
+                      )}
+                    </div>
+                  );
+                })}
+              </div>
+            )}
+
+            {/* Custom restaurant */}
+            {showAddFrom==='custom'&&(
+              <div style={card({borderColor:C.bBlue})}>
+                <div style={{color:C.mid,fontSize:13,fontWeight:700,marginBottom:10}}>Add Custom Restaurant</div>
+                <input style={{...inp,marginBottom:8}} placeholder="Restaurant name" value={newName} onChange={e=>setNewName(e.target.value)} />
+                <select style={{...inp,marginBottom:8}} value={newCat} onChange={e=>setNewCat(e.target.value)}>
+                  <option value="fast_food">Fast Food</option>
+                  <option value="casual">Casual Dining</option>
+                  <option value="sit_down">Sit-Down</option>
+                </select>
+                <div style={{display:'flex',flexWrap:'wrap',gap:6,marginBottom:12}}>
+                  {[[7,'Weekly'],[14,'Biweekly'],[30,'Monthly']].map(([d,l])=>(
+                    <button key={d} style={pill(newFreq===d)} onClick={()=>setNewFreq(d)}>{l}</button>
+                  ))}
+                  <button style={pill(![7,14,30].includes(newFreq))} onClick={()=>{
+                    const d=parseInt(window.prompt('Minimum days:')); if(d>0)setNewFreq(d);
+                  }}>Custom{![7,14,30].includes(newFreq)?` (${newFreq}d)`:''}</button>
+                </div>
+                <button style={{...btn('#1d4ed8','#fff'),width:'100%'}} onClick={addCustom}>Add Restaurant</button>
+              </div>
+            )}
+          </>
+        )}
+
+      </div>
+    </div>
+  );
+}
+
+// ══════════════════════════════════════════════
+// PWA INSTALL BANNER
+// ══════════════════════════════════════════════
+function InstallBanner() {
+  const [prompt, setPrompt] = React.useState(null);
+  const [dismissed, setDismissed] = React.useState(
+    () => localStorage.getItem('wm-install-dismissed') === '1'
+  );
+
+  React.useEffect(() => {
+    function handler(e) {
+      e.preventDefault();
+      setPrompt(e);
+    }
+    window.addEventListener('beforeinstallprompt', handler);
+    return () => window.removeEventListener('beforeinstallprompt', handler);
+  }, []);
+
+  if (!prompt || dismissed) return null;
+
+  function install() {
+    prompt.prompt();
+    prompt.userChoice.then(() => setPrompt(null));
+  }
+  function dismiss() {
+    localStorage.setItem('wm-install-dismissed', '1');
+    setDismissed(true);
+  }
+
+  return (
+    <div style={{position:'fixed',bottom:70,left:12,right:12,zIndex:1000,
+      background:'#0f172a',border:'1px solid #3b82f6',borderRadius:14,
+      padding:'12px 16px',display:'flex',alignItems:'center',gap:12,
+      boxShadow:'0 4px 24px rgba(59,130,246,0.25)'}}>
+      <span style={{fontSize:28}}>🎡</span>
+      <div style={{flex:1}}>
+        <div style={{color:'#f1f5f9',fontSize:13,fontWeight:700}}>Install WheelMeal</div>
+        <div style={{color:'#94a3b8',fontSize:11}}>Add to home screen for the best experience</div>
+      </div>
+      <button onClick={install}
+        style={{padding:'7px 14px',borderRadius:8,border:'none',cursor:'pointer',
+          fontSize:12,fontWeight:700,background:'#3b82f6',color:'#fff'}}>
+        Install
+      </button>
+      <button onClick={dismiss}
+        style={{background:'none',border:'none',color:'#475569',cursor:'pointer',fontSize:18,padding:2}}>
+        ✕
+      </button>
+    </div>
+  );
+}
+
+// ══════════════════════════════════════════════
+// MAIN APP
+// ══════════════════════════════════════════════
+function App() {
+  const [screen, setScreen] = React.useState('loading');
+  const [tab, setTab] = React.useState('suggest');
+  const [zip, setZip] = React.useState('');
+  const [stateCode, setStateCode] = React.useState('');
+  const [restaurants, setRestaurants] = React.useState([]);
+  const [visits, setVisits] = React.useState([]);
+  const [groups, setGroups] = React.useState([]);
+  const [loaded, setLoaded] = React.useState(false);
+  const [syncStatus, setSyncStatus] = React.useState('');
+  const [logPre, setLogPre] = React.useState(null);
+  const [syncDot, setSyncDot] = React.useState(''); // ''|'up'|'ok'|'err'
+
+  const pullingRef = React.useRef(false);
+  const lastPullRef = React.useRef(0); // timestamp of last pull
+  const syncDotTimerRef = React.useRef(null);
+
+  // ── Load from localStorage on mount ──
+  React.useEffect(()=>{
+    const loc = loadLocal();
+    if(loc.zip&&loc.stateCode){
+      setZip(loc.zip); setStateCode(loc.stateCode);
+      setRestaurants(loc.restaurants||[]); setVisits(loc.visits||[]); setGroups(loc.groups||[]);
+      setScreen('app');
+    } else setScreen('onboarding');
+    setLoaded(true);
+  },[]);
+
+  // ── Persist to localStorage whenever data changes ──
+  React.useEffect(()=>{
+    if(!loaded||screen==='loading') return;
+    saveLocal({ zip, stateCode, restaurants, visits, groups, placesKey: loadLocal().placesKey||'' });
+  },[zip,stateCode,restaurants,visits,groups,loaded]);
+
+  // ── Parse groups coming back from Sheets ──
+  function parseGroups(gs) {
+    return (gs||[]).map(g=>({
+      ...g,
+      restaurant_ids: typeof g.restaurant_ids==='string'
+        ? g.restaurant_ids.split(',').filter(Boolean)
+        : (g.restaurant_ids||[])
+    }));
+  }
+
+  // ── Pull from Sheets — throttled so rapid re-focuses don't spam ──
+  // force=true bypasses the throttle (used on first open)
+  async function doPull(force) {
+    if(!getBackendUrl()||pullingRef.current) return;
+    const now=Date.now();
+    if(!force && now-lastPullRef.current<60000) return; // at most once per minute
+    pullingRef.current=true; lastPullRef.current=now;
+    try {
+      const res=await api({action:'get_all'});
+      if(res?.ok){
+        if(res.restaurants?.length) setRestaurants(res.restaurants);
+        if(res.visits?.length) setVisits(res.visits.map(v=>({...v,date:normalizeDate(v.date)})));
+        if(res.groups?.length) setGroups(parseGroups(res.groups));
+        const cfg={};
+        (res.settings||[]).forEach(s=>{cfg[s.key]=s.value;});
+        if(cfg.zip) setZip(cfg.zip);
+        if(cfg.state) setStateCode(cfg.state);
+      }
+    } catch(e){}
+    setTimeout(()=>{ pullingRef.current=false; },500);
+  }
+
+  // ── Pull on app open + whenever user switches back to the tab/app ──
+  // No background timer — pull only on focus, push only on action
+  React.useEffect(()=>{
+    if(screen!=='app') return;
+    doPull(true); // force pull on first open
+    function onVisible(){ if(document.visibilityState==='visible') doPull(false); }
+    document.addEventListener('visibilitychange', onVisible);
+    return ()=>document.removeEventListener('visibilitychange', onVisible);
+  },[screen]);
+
+  // ── Show sync dot after an action-triggered push ──
+  function flashSync(apiPromise) {
+    setSyncDot('up');
+    apiPromise.then(res=>{
+      clearTimeout(syncDotTimerRef.current);
+      setSyncDot(res===null?'err':'ok');
+      syncDotTimerRef.current=setTimeout(()=>setSyncDot(''),3000);
+    }).catch(()=>setSyncDot('err'));
+  }
+
+  function onComplete({ zip:z, state:st, restaurants:rs, visits:vs=[], groups:gs=[] }) {
+    setZip(z); setStateCode(st); setRestaurants(rs); setVisits(vs); setGroups(gs); setScreen('app');
+  }
+
+  // ── Data actions: optimistic local update + immediate individual push ──
+  // Each action pushes only its own item — no full-state dump, no timer, no race
+  function saveVisit(v) {
+    setVisits(vs=>[v,...vs.filter(x=>x.id!==v.id)]);
+    flashSync(api({action:'save_visit',...v}));
+  }
+  function deleteVisit(id) {
+    setVisits(vs=>vs.filter(x=>x.id!==id));
+    flashSync(api({action:'delete_visit',id}));
+  }
+  function updateR(r) {
+    setRestaurants(rs=>rs.map(x=>x.id===r.id?{...r,frequency_days:String(r.frequency_days)}:x));
+    flashSync(api({action:'save_restaurant',...r,frequency_days:String(r.frequency_days)}));
+  }
+  function addR(r) {
+    setRestaurants(rs=>[...rs.filter(x=>x.id!==r.id),r]);
+    flashSync(api({action:'save_restaurant',...r,frequency_days:String(r.frequency_days)}));
+  }
+  function deleteR(id) {
+    setRestaurants(rs=>rs.filter(r=>r.id!==id));
+    flashSync(api({action:'delete_restaurant',id}));
+  }
+  function addGroup(g) {
+    setGroups(gs=>[...gs.filter(x=>x.id!==g.id),g]);
+    flashSync(api({action:'save_group',...g,restaurant_ids:Array.isArray(g.restaurant_ids)?g.restaurant_ids.join(','):g.restaurant_ids}));
+  }
+  function updateGroup(g) {
+    setGroups(gs=>gs.map(x=>x.id===g.id?g:x));
+    flashSync(api({action:'save_group',...g,restaurant_ids:Array.isArray(g.restaurant_ids)?g.restaurant_ids.join(','):g.restaurant_ids}));
+  }
+  function deleteGroup(id) {
+    setGroups(gs=>gs.filter(g=>g.id!==id));
+    flashSync(api({action:'delete_group',id}));
+  }
+
+  // ── Manual force-push all (Settings fallback) ──
+  async function doSync() {
+    if(!getBackendUrl()){ setSyncStatus('⚠ No URL — paste your Apps Script URL in Settings'); return; }
+    setSyncStatus('Pushing…');
+    try {
+      for(const r of restaurants) await api({action:'save_restaurant',...r,frequency_days:String(r.frequency_days)});
+      for(const v of visits) await api({action:'save_visit',...v});
+      for(const g of groups) await api({action:'save_group',...g,restaurant_ids:Array.isArray(g.restaurant_ids)?g.restaurant_ids.join(','):g.restaurant_ids});
+      await api({action:'save_setting',key:'zip',value:zip});
+      await api({action:'save_setting',key:'state',value:stateCode});
+      setSyncStatus('✓ Pushed '+new Date().toLocaleTimeString());
+    } catch(e){ setSyncStatus('⚠ Error: '+e.message); }
+  }
+
+  // ── Manual force-pull all (Settings fallback) ──
+  async function doRestore() {
+    if(!getBackendUrl()){ setSyncStatus('⚠ No URL — paste your Apps Script URL in Settings first'); return; }
+    if(!window.confirm('Replace all local data with what\'s saved in Google Sheets?')) return;
+    setSyncStatus('Pulling…');
+    try {
+      const res=await api({action:'get_all'});
+      if(res?.ok){
+        if(res.restaurants?.length) setRestaurants(res.restaurants);
+        if(res.visits?.length) setVisits(res.visits.map(v=>({...v,date:normalizeDate(v.date)})));
+        if(res.groups?.length) setGroups(parseGroups(res.groups));
+        const cfg={};
+        (res.settings||[]).forEach(s=>{cfg[s.key]=s.value;});
+        if(cfg.zip) setZip(cfg.zip);
+        if(cfg.state) setStateCode(cfg.state);
+        setSyncStatus('✓ Pulled '+new Date().toLocaleTimeString());
+      } else setSyncStatus('⚠ URL unreachable — check Apps Script is deployed as "Anyone"');
+    } catch(e){ setSyncStatus('⚠ Error: '+e.message); }
+  }
+
+  if(screen==='loading') return (
+    <div style={{minHeight:'100vh',background:C.bg,display:'flex',alignItems:'center',justifyContent:'center'}}>
+      <div style={{color:C.muted}}>Loading…</div>
+    </div>
+  );
+  if(screen==='onboarding') return <OnboardingScreen onComplete={onComplete} />;
+
+  const [isOffline, setIsOffline] = React.useState(!navigator.onLine);
+  React.useEffect(() => {
+    const on  = () => setIsOffline(false);
+    const off = () => setIsOffline(true);
+    window.addEventListener('online',  on);
+    window.addEventListener('offline', off);
+    return () => { window.removeEventListener('online', on); window.removeEventListener('offline', off); };
+  }, []);
+
+  return (
+    <div style={{minHeight:'100vh',background:C.bg,color:C.text,fontFamily:'Georgia,serif'}}>
+      {isOffline&&(
+        <div style={{background:'#78350f',color:'#fde68a',fontSize:11,textAlign:'center',padding:'4px 8px'}}>
+          📵 Offline — showing cached data
+        </div>
+      )}
+      <div style={{background:C.bar,borderBottom:`1px solid ${C.border}`,padding:'12px 16px',display:'flex',justifyContent:'space-between',alignItems:'center'}}>
+        <div style={{fontSize:16,fontWeight:700}}>🎡 WheelMeal</div>
+        <div style={{display:'flex',alignItems:'center',gap:8}}>
+          {syncDot==='up'&&<span style={{fontSize:10,color:'#7dd3fc',fontWeight:700}} title="Saving…">↑</span>}
+          {syncDot==='ok'&&<span style={{fontSize:10,color:C.green,fontWeight:700}} title="Saved">✓</span>}
+          {syncDot==='err'&&<span style={{fontSize:10,color:C.orange,fontWeight:700}} title="Sync error — check Settings">⚠</span>}
+          <div style={{color:C.muted,fontSize:11}}>📍 {zip} · {stateCode}</div>
+        </div>
+      </div>
+
+      {tab==='suggest'&&<SuggestTab restaurants={restaurants} visits={visits} groups={groups} zip={zip} onLogVisit={r=>{setLogPre(r);setTab('log');}} />}
+      {tab==='wheel'&&<SpinTab restaurants={restaurants} visits={visits} groups={groups} zip={zip} onLogVisit={r=>{setLogPre(r);setTab('log');}} />}
+      {tab==='log'&&<LogTab restaurants={restaurants} visits={visits} onSaveVisit={saveVisit}
+        onDeleteVisit={deleteVisit} preSelected={logPre} onClearPre={()=>setLogPre(null)} />}
+      {tab==='settings'&&<SettingsTab zip={zip} stateCode={stateCode} restaurants={restaurants} groups={groups}
+        onUpdateR={updateR} onAddR={addR} onDeleteR={deleteR}
+        onAddGroup={addGroup} onUpdateGroup={updateGroup} onDeleteGroup={deleteGroup}
+        onSync={doSync} onRestore={doRestore} syncStatus={syncStatus} />}
+
+      <InstallBanner />
+
+      <div style={{position:'fixed',bottom:0,left:0,right:0,background:C.bar,borderTop:`1px solid ${C.border}`,display:'flex',zIndex:200}}>
+        {[['suggest','💡','Suggest'],['wheel','🎡','Wheel'],['log','📝','Log'],['settings','⚙️','Settings']].map(([k,ic,lb])=>(
+          <button key={k} onClick={()=>setTab(k)} style={{
+            flex:1,padding:'10px 4px 13px',background:'none',border:'none',
+            borderTop:`2px solid ${tab===k?C.blue:'transparent'}`,
+            color:tab===k?'#93c5fd':C.muted,fontSize:10,cursor:'pointer',
+            fontWeight:tab===k?700:400,fontFamily:'Georgia,serif',
+            display:'flex',flexDirection:'column',alignItems:'center',gap:2
+          }}>
+            <span style={{fontSize:18}}>{ic}</span>{lb}
+          </button>
+        ))}
+      </div>
+    </div>
+  );
+}
+
+ReactDOM.createRoot(document.getElementById('root')).render(<App/>);
+</script>
+
+<script>
+  // Register service worker for PWA offline support
+  if ('serviceWorker' in navigator) {
+    window.addEventListener('load', () => {
+      navigator.serviceWorker.register('/sw.js')
+        .then(reg => console.log('WheelMeal SW registered:', reg.scope))
+        .catch(err => console.warn('SW registration failed:', err));
+    });
+  }
+</script>
+</body>
+</html>
